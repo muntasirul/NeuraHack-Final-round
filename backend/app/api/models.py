@@ -49,3 +49,13 @@ class ChaosDbRequest(BaseModel):
 class NlpPreviewRequest(BaseModel):
     text: str = Field(..., min_length=2, max_length=600)
     landmark: str | None = None
+
+
+class CitizenReportCreateRequest(BaseModel):
+    text: str = Field(..., min_length=3, max_length=2000)
+    channel: str = Field(default="app")
+    language: str | None = Field(default=None)
+    landmark: str | None = Field(default=None, max_length=200)
+    dma_id_hint: str | None = Field(default=None)
+    lat: float | None = Field(default=None)
+    lon: float | None = Field(default=None)

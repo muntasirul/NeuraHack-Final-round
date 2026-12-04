@@ -228,3 +228,82 @@ export interface QuarantineRow {
   reasons: string[];
   raw_redacted: Record<string, unknown>;
 }
+
+export type PanelMode = "controller" | "user";
+
+export interface OperatorActor {
+  id: string;
+  label: string;
+  panel: PanelMode;
+}
+
+export const ACTIVE_OPERATORS: OperatorActor[] = [
+  { id: "coord_rahim", label: "coord_rahim (Control)", panel: "controller" },
+  { id: "lead_karim", label: "lead_karim (Night Lead)", panel: "controller" },
+  { id: "nrw_analyst_Rudro", label: "nrw_analyst_Rudro", panel: "controller" },
+  { id: "User_Muntasirul", label: "User_Muntasirul(User)", panel: "user" },
+];
+
+export interface RecentReportItem {
+  report_id: string;
+  ts: string;
+  ingested_at: string;
+  channel: string;
+  text: string;
+  landmark: string | null;
+  source: string;
+  submitted_by: string | null;
+  detected_language: string;
+  intents: string[];
+  resolved_dma_id: string | null;
+  dma_name: string | null;
+  geo_confidence: number | null;
+  needs_review: boolean;
+  dma_rank: number | null;
+  dma_pattern: string | null;
+  bangla_alert: string | null;
+  linked_case: {
+    case_id: string;
+    status: string;
+    owner_crew_id: string | null;
+    updated_at: string | null;
+  } | null;
+}
+
+export interface UserReportSubmissionResponse {
+  report_id: string;
+  submitted_by: string;
+  ts: string;
+  ingested_at: string;
+  channel: string;
+  text: string;
+  landmark: string | null;
+  dma_id_hint: string | null;
+  source: string;
+  nlp: {
+    raw_text: string;
+    normalized_text: string;
+    detected_language: string;
+    intents: string[];
+    negated_waterlogging: boolean;
+    calibrated_probabilities: Record<string, number>;
+    location: {
+      resolved_dma_id: string | null;
+      geo_confidence: number;
+      resolution_method: string;
+      needs_review: boolean;
+      matched_alias: string | null;
+    };
+    latency_ms: number;
+  };
+  dma_summary: {
+    dma_id: string;
+    dma_name: string;
+    rank: number;
+    priority_score: number;
+    confidence: number;
+    pattern: string;
+    safe_next_step: string;
+    bangla_alert: string;
+  } | null;
+}

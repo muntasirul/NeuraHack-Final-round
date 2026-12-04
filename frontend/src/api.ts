@@ -8,8 +8,10 @@ import type {
   PrioritiesResponse,
   PriorityDetailResponse,
   QuarantineRow,
+  RecentReportItem,
   ReportCluster,
   ScenarioState,
+  UserReportSubmissionResponse,
 } from "./types";
 
 async function req<T>(
@@ -52,6 +54,27 @@ export const api = {
   getReportClusters: () =>
     req<{ degraded_read_only: boolean; clusters: ReportCluster[]; reports: any[] }>(
       "/api/v1/reports/clusters"
+    ),
+  getRecentReports: (limit = 50) =>
+    req<{
+      degraded_read_only: boolean;
+      as_of: string | null;
+      reports: RecentReportItem[];
+    }>(`/api/v1/reports/recent?limit=${limit}`),
+  submitCitizenReport: (
+    payload: {
+      text: string;
+      channel?: string;
+      language?: string;
+      landmark?: string | null;
+      dma_id_hint?: string | null;
+    },
+    operator: string
+  ) =>
+    req<UserReportSubmissionResponse>(
+      "/api/v1/reports",
+      { method: "POST", body: JSON.stringify(payload) },
+      operator
     ),
 
   getCases: () =>

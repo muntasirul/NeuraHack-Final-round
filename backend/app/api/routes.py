@@ -18,11 +18,13 @@ from app.api.models import (
     ChaosDbRequest,
     ChaosModelServiceRequest,
     ChaosRoleRequest,
+    CitizenReportCreateRequest,
     MetricsIngestRequest,
     NlpPreviewRequest,
 )
 from app.cases.service import (
     CaseError,
+    append_audit,
     assign_case,
     create_case,
     export_audit_csv,
@@ -38,7 +40,11 @@ from app.ingest import quarantine
 from app.ingest.loaders import _insert_clean_row, ingest_metrics_file, load_csv
 from app.ingest.validators import validate_row
 from app.intelligence.base import parse_utc
-from app.intelligence.citizen_nlp import analyze_reports, preview_report_nlp
+from app.intelligence.citizen_nlp import (
+    analyze_reports,
+    detect_language,
+    preview_report_nlp,
+)
 from app.intelligence.series import daily_series
 from app.observability.logging import get_recent_logs
 from app.observability.metrics import (
@@ -46,6 +52,7 @@ from app.observability.metrics import (
     record_ingest_rejection,
     render_prometheus,
 )
+from app.observability.redact import redact_text
 from app.runtime import AppRuntime, DatabaseUnavailableError
 
 router = APIRouter(prefix="/api/v1")
@@ -287,6 +294,252 @@ def api_get_report_clusters(request: Request) -> dict[str, Any]:
         analysis = analyze_reports(rt.conn, as_of, lookback_hours=72.0)
     analysis["degraded_read_only"] = False
     return analysis
+
+
+@router.post("/reports", status_code=201)
+def api_submit_citizen_report(
+    request: Request,
+    body: CitizenReportCreateRequest,
+    x_operator: str | None = Header(default=None, alias="X-Operator"),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    actor = _actor(x_operator)
+    ingested_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    with rt.lock:
+        try:
+            rt.require_db_writable()
+        except DatabaseUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+        known_dmas = {
+            str(r["dma_id"])
+            for r in rt.conn.execute("SELECT dma_id FROM dma_master").fetchall()
+        }
+        as_of = get_as_of(rt.conn)
+
+        # Generate sequential RPT-USR-XXXX identifier.
+        existing = rt.conn.execute(
+            "SELECT report_id FROM citizen_reports WHERE report_id LIKE 'RPT-USR-%'"
+        ).fetchall()
+        max_num = 0
+        for row in existing:
+            tail = str(row["report_id"]).removeprefix("RPT-USR-")
+            if tail.isdigit():
+                max_num = max(max_num, int(tail))
+        report_id = f"RPT-USR-{max_num + 1:04d}"
+
+        safe_text = redact_text(body.text.strip())
+        safe_landmark = (
+            redact_text(body.landmark.strip())
+            if body.landmark and body.landmark.strip()
+            else None
+        )
+        dma_hint = (
+            body.dma_id_hint.strip()
+            if body.dma_id_hint and body.dma_id_hint.strip()
+            else None
+        )
+
+        det_lang = detect_language(safe_text)
+        schema_lang = body.language or (
+            "bn" if det_lang == "bn" else ("mixed" if det_lang == "banglish" else "en")
+        )
+
+        raw_row = {
+            "report_id": report_id,
+            "ts": as_of,
+            "channel": body.channel,
+            "text": safe_text,
+            "language": schema_lang,
+            "landmark": safe_landmark,
+            "dma_id_hint": dma_hint,
+            "lat": body.lat,
+            "lon": body.lon,
+            "duplicate_of": None,
+        }
+        clean, reasons = validate_row(
+            "citizen_reports", raw_row, known_dmas=known_dmas
+        )
+        if reasons or clean is None:
+            record_ingest_rejection("citizen_reports", 1)
+            quarantine.record(
+                rt.conn,
+                source_file="api:user_portal",
+                row_number=1,
+                entity="citizen_reports",
+                reasons=reasons,
+                raw=raw_row,
+                ingested_at=ingested_at,
+            )
+            rt.conn.commit()
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid citizen report: {', '.join(reasons)}",
+            )
+
+        _insert_clean_row(
+            rt.conn,
+            "citizen_reports",
+            clean,
+            source="user_portal",
+            ingested_at=ingested_at,
+        )
+
+        nlp = preview_report_nlp(rt.conn, text=safe_text, landmark=safe_landmark)
+        if dma_hint and dma_hint in known_dmas:
+            nlp["location"] = {
+                "resolved_dma_id": dma_hint,
+                "geo_confidence": 0.95,
+                "resolution_method": "dma_id_hint",
+                "needs_review": False,
+                "matched_alias": None,
+            }
+
+        append_audit(
+            rt.conn,
+            actor=actor,
+            entity_type="citizen_report",
+            entity_id=report_id,
+            action="submit_report",
+            before=None,
+            after={
+                **clean,
+                "source": "user_portal",
+                "resolved_dma_id": nlp["location"].get("resolved_dma_id"),
+                "intents": nlp["intents"],
+            },
+            note=f"Citizen complaint submitted via {clean['channel']}",
+            sim_ts=as_of,
+        )
+        rt.conn.commit()
+        bump_state_version(rt.conn)
+        rt.invalidate_cache()
+
+    ranked = rt.get_priorities()
+    resolved_dma = nlp["location"].get("resolved_dma_id")
+    dma_item = (
+        next((it for it in ranked["items"] if it["dma_id"] == resolved_dma), None)
+        if resolved_dma
+        else None
+    )
+
+    return {
+        "report_id": report_id,
+        "submitted_by": actor,
+        "ts": as_of,
+        "ingested_at": ingested_at,
+        "channel": clean["channel"],
+        "text": clean["text"],
+        "landmark": clean.get("landmark"),
+        "dma_id_hint": clean.get("dma_id_hint"),
+        "source": "user_portal",
+        "nlp": nlp,
+        "dma_summary": (
+            {
+                "dma_id": dma_item["dma_id"],
+                "dma_name": dma_item["dma_name"],
+                "rank": dma_item["rank"],
+                "priority_score": dma_item["priority_score"],
+                "confidence": dma_item["confidence"],
+                "pattern": dma_item["pattern"],
+                "safe_next_step": dma_item["safe_next_step"],
+                "bangla_alert": dma_item["explanation"]["bangla_alert"],
+            }
+            if dma_item
+            else None
+        ),
+    }
+
+
+@router.get("/reports/recent")
+def api_get_recent_reports(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    rt = _rt(request)
+    if rt.db_fail:
+        return {"degraded_read_only": True, "as_of": None, "reports": []}
+
+    ranked = rt.get_priorities()
+    by_dma = {it["dma_id"]: it for it in ranked["items"]}
+
+    with rt.lock:
+        as_of = get_as_of(rt.conn)
+        analysis = analyze_reports(rt.conn, as_of, lookback_hours=720.0)
+        analyzed_by_id = {r["report_id"]: r for r in analysis["reports"]}
+
+        rows = rt.conn.execute(
+            """
+            SELECT * FROM citizen_reports
+            ORDER BY CASE WHEN source = 'user_portal' THEN 0 ELSE 1 END,
+                     ingested_at DESC,
+                     ts DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+        audit_actors = {
+            str(r["entity_id"]): str(r["actor"])
+            for r in rt.conn.execute(
+                """
+                SELECT entity_id, actor FROM audit_log
+                WHERE entity_type = 'citizen_report' AND action = 'submit_report'
+                """
+            ).fetchall()
+        }
+        cases_by_dma: dict[str, dict[str, Any]] = {}
+        for c in list_cases(rt.conn):
+            # Keep most recent case per DMA (list_cases is ordered newest first).
+            cases_by_dma.setdefault(str(c["dma_id"]), c)
+
+    items: list[dict[str, Any]] = []
+    for r in rows:
+        rid = str(r["report_id"])
+        an = analyzed_by_id.get(rid, {})
+        resolved_dma = an.get("resolved_dma_id") or r["dma_id_hint"]
+        dma_it = by_dma.get(resolved_dma) if resolved_dma else None
+        linked_case = cases_by_dma.get(resolved_dma) if resolved_dma else None
+        items.append(
+            {
+                "report_id": rid,
+                "ts": str(r["ts"]),
+                "ingested_at": str(r["ingested_at"]),
+                "channel": str(r["channel"]),
+                "text": str(r["text"]),
+                "landmark": r["landmark"],
+                "source": str(r["source"]),
+                "submitted_by": audit_actors.get(rid),
+                "detected_language": an.get("detected_language") or str(r["language_tag"]),
+                "intents": an.get("intents") or ["general"],
+                "resolved_dma_id": resolved_dma,
+                "dma_name": dma_it["dma_name"] if dma_it else None,
+                "geo_confidence": an.get("geo_confidence"),
+                "needs_review": bool(an.get("needs_review", False)),
+                "dma_rank": dma_it["rank"] if dma_it else None,
+                "dma_pattern": dma_it["pattern"] if dma_it else None,
+                "bangla_alert": (
+                    dma_it["explanation"]["bangla_alert"] if dma_it else None
+                ),
+                "linked_case": (
+                    {
+                        "case_id": linked_case["case_id"],
+                        "status": linked_case["status"],
+                        "owner_crew_id": linked_case.get("owner_crew_id"),
+                        "updated_at": linked_case.get("updated_at"),
+                    }
+                    if linked_case
+                    else None
+                ),
+            }
+        )
+
+    return {
+        "degraded_read_only": False,
+        "as_of": as_of,
+        "reports": items,
+    }
 
 
 # --- Ingest & Quarantine ---
