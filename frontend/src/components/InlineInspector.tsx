@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FolderPlus,
   GitCompare,
   Languages,
@@ -67,6 +69,8 @@ export const InlineInspector: React.FC<Props> = ({
 }) => {
   const [subTab, setSubTab] = useState<"overview" | "roles" | "chart">("overview");
   const [chartMode, setChartMode] = useState<"history" | "diurnal">("history");
+  const [showAlternatives, setShowAlternatives] = useState(false);
+  const [showHumanDecisions, setShowHumanDecisions] = useState(false);
 
   if (loading && !detail) {
     return (
@@ -403,28 +407,69 @@ export const InlineInspector: React.FC<Props> = ({
               </div>
             )}
 
-            {/* Alternatives & Human Decisions */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                <div className="mb-1 text-[10px] font-bold uppercase text-slate-500">
-                  Alternatives Considered
-                </div>
-                <ul className="space-y-1 text-[11px] text-slate-700">
-                  {exp.alternatives_considered.map((a, i) => (
-                    <li key={i}>• {a}</li>
-                  ))}
-                </ul>
+            {/* Collapsible Dropdowns: Alternatives Considered & What Humans Still Decide */}
+            <div className="space-y-2">
+              <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setShowAlternatives((v) => !v)}
+                  aria-expanded={showAlternatives}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left transition hover:bg-slate-100/80"
+                >
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                    Alternatives Considered
+                    <span className="rounded-full bg-white px-1.5 py-0.5 font-mono text-[9.5px] text-slate-500 ring-1 ring-slate-200">
+                      {exp.alternatives_considered.length}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700">
+                    {showAlternatives ? "Hide" : "Show"}
+                    {showAlternatives ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                </button>
+                {showAlternatives && (
+                  <ul className="space-y-1 border-t border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700">
+                    {exp.alternatives_considered.map((a, i) => (
+                      <li key={i}>• {a}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                <div className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-700">
-                  <UserCheck className="h-3 w-3" />
-                  What Humans Still Decide
-                </div>
-                <ul className="space-y-1 text-[11px] text-slate-700">
-                  {exp.human_decisions.map((h, i) => (
-                    <li key={i}>• {h}</li>
-                  ))}
-                </ul>
+
+              <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setShowHumanDecisions((v) => !v)}
+                  aria-expanded={showHumanDecisions}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left transition hover:bg-slate-100/80"
+                >
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    What Humans Still Decide
+                    <span className="rounded-full bg-white px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-700 ring-1 ring-emerald-200">
+                      {exp.human_decisions.length}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700">
+                    {showHumanDecisions ? "Hide" : "Show"}
+                    {showHumanDecisions ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                </button>
+                {showHumanDecisions && (
+                  <ul className="space-y-1 border-t border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700">
+                    {exp.human_decisions.map((h, i) => (
+                      <li key={i}>• {h}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </>
