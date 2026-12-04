@@ -51,12 +51,31 @@ def run_hydraulic(
         "SELECT dma_id, overlay_ts, data_quality_flags FROM dma_quality_overlay ORDER BY overlay_ts DESC, id DESC"
     ).fetchall()
 
+    # Track latest leak_repaired closure timestamp per DMA so pre-repair events don't stay stuck open.
+    latest_repair_by_dma: dict[str, str] = {}
+    for r in wo_rows:
+        dma_id = str(r["dma_id"])
+        if (
+            str(r["status"]) == "closed"
+            and str(r["resolution_code"] or "") == "leak_repaired"
+            and r["closed_at"] is not None
+            and parse_utc(str(r["closed_at"])) <= as_of_dt
+        ):
+            closed_ts = str(r["closed_at"])
+            prev = latest_repair_by_dma.get(dma_id)
+            if prev is None or parse_utc(closed_ts) > parse_utc(prev):
+                latest_repair_by_dma[dma_id] = closed_ts
+
     pe_by_dma: dict[str, list[sqlite3.Row]] = {d: [] for d in dma_ids}
     for r in pe_rows:
         dma_id = str(r["dma_id"])
         if dma_id not in pe_by_dma:
             continue
-        if parse_utc(str(r["ts_start"])) > as_of_dt:
+        ts_start = str(r["ts_start"])
+        if parse_utc(ts_start) > as_of_dt:
+            continue
+        repair_ts = latest_repair_by_dma.get(dma_id)
+        if repair_ts is not None and parse_utc(ts_start) < parse_utc(repair_ts):
             continue
         ts_end = r["ts_end"]
         if ts_end is None:

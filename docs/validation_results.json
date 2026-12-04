@@ -1,0 +1,161 @@
+{
+  "tagged_rows": [
+    {
+      "source": "starter",
+      "dma_id": "DMA-GUL-014",
+      "ts": "2025-12-01T00:00:00Z",
+      "ground_truth_tag": "physical_leak_onset",
+      "predicted_pattern": "night_flow_leak_with_reports",
+      "demand_surge": false,
+      "priority_score": 54.31,
+      "rank": 2,
+      "passed": true
+    },
+    {
+      "source": "starter",
+      "dma_id": "DMA-DHN-003",
+      "ts": "2025-11-30T00:00:00Z",
+      "ground_truth_tag": "billing_batch_artifact",
+      "predicted_pattern": "billing_artifact",
+      "demand_surge": false,
+      "priority_score": 2.92,
+      "rank": 7,
+      "passed": true
+    },
+    {
+      "source": "starter",
+      "dma_id": "DMA-MDP-007",
+      "ts": "2025-11-29T00:00:00Z",
+      "ground_truth_tag": "heat_demand_surge",
+      "predicted_pattern": "normal_monitoring",
+      "demand_surge": true,
+      "priority_score": 10.45,
+      "rank": 2,
+      "passed": true
+    },
+    {
+      "source": "starter",
+      "dma_id": "DMA-MDP-007",
+      "ts": "2025-11-30T00:00:00Z",
+      "ground_truth_tag": "physical_leak_onset",
+      "predicted_pattern": "night_flow_leak_with_reports",
+      "demand_surge": false,
+      "priority_score": 64.45,
+      "rank": 1,
+      "passed": true
+    },
+    {
+      "source": "starter",
+      "dma_id": "DMA-MDP-007",
+      "ts": "2025-12-01T00:00:00Z",
+      "ground_truth_tag": "physical_leak_onset",
+      "predicted_pattern": "night_flow_leak_with_reports",
+      "demand_surge": false,
+      "priority_score": 62.45,
+      "rank": 1,
+      "passed": true
+    },
+    {
+      "source": "scenario_a",
+      "dma_id": "DMA-JTR-002",
+      "ts": "2025-12-02T00:00:00Z",
+      "ground_truth_tag": "billing_batch_artifact",
+      "predicted_pattern": "billing_artifact",
+      "demand_surge": false,
+      "priority_score": 4.95,
+      "rank": 4,
+      "passed": true
+    },
+    {
+      "source": "scenario_d",
+      "dma_id": "DMA-MDP-007",
+      "ts": "2025-12-02T00:00:00Z",
+      "ground_truth_tag": "physical_leak_onset",
+      "predicted_pattern": "night_flow_leak_with_reports",
+      "demand_surge": false,
+      "priority_score": 63.73,
+      "rank": 1,
+      "passed": true
+    },
+    {
+      "source": "scenario_d",
+      "dma_id": "DMA-MDP-007",
+      "ts": "2025-12-03T00:00:00Z",
+      "ground_truth_tag": "heat_demand_surge",
+      "predicted_pattern": "combined_heat_and_leak",
+      "demand_surge": true,
+      "priority_score": 66.05,
+      "rank": 1,
+      "passed": true
+    }
+  ],
+  "holdout": [
+    {
+      "dma_id": "DMA-BRD-005",
+      "ts": "2025-12-02T00:00:00Z",
+      "ground_truth_tag": "physical_leak_onset",
+      "predicted_pattern": "night_flow_leak_unverified",
+      "nf_uplift_pct": 67.1,
+      "priority_score": 47.98,
+      "rank": 3,
+      "passed": true
+    },
+    {
+      "dma_id": "DMA-UTT-011",
+      "ts": "2025-12-02T00:00:00Z",
+      "ground_truth_tag": "ok",
+      "predicted_pattern": "normal_monitoring",
+      "nf_uplift_pct": -0.9,
+      "priority_score": 3.07,
+      "rank": 7,
+      "passed": true
+    }
+  ],
+  "synthetic_stress": {
+    "total_dma_days": 200,
+    "slates": 25,
+    "tp": 75,
+    "fp": 0,
+    "fn": 0,
+    "tn": 125,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "ndcg_at_3": 0.9906,
+    "brier_score": 0.0057,
+    "billing_artifact_accuracy": 1.0,
+    "heat_surge_specificity": 1.0,
+    "calibration_bins": [
+      {
+        "bin": "[0.0, 0.2]",
+        "count": 125,
+        "mean_predicted_prob": 0.042,
+        "empirical_leak_rate": 0.0
+      },
+      {
+        "bin": "[0.2, 0.4]",
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_leak_rate": null
+      },
+      {
+        "bin": "[0.4, 0.6]",
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_leak_rate": null
+      },
+      {
+        "bin": "[0.6, 0.8]",
+        "count": 8,
+        "mean_predicted_prob": 0.752,
+        "empirical_leak_rate": 1.0
+      },
+      {
+        "bin": "[0.8, 1.0]",
+        "count": 67,
+        "mean_predicted_prob": 0.951,
+        "empirical_leak_rate": 1.0
+      }
+    ]
+  }
+}

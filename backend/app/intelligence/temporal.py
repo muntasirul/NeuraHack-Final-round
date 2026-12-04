@@ -229,7 +229,8 @@ def run_temporal(
         neg_al_signature = (
             cur_al < 0.0
             and metered_ratio > 1.15
-            and abs(inflow_ratio - 1.0) < 0.05
+            and abs(inflow_ratio - 1.0) < 0.08
+            and (metered_ratio - inflow_ratio) > 0.12
         )
         billing_artifact = bool(has_billing_flag or neg_al_signature)
 
@@ -238,6 +239,8 @@ def run_temporal(
             dod_metered_pct >= 0.04
             and dod_inflow_pct >= 0.04
             and abs(dod_nf_pct) < 0.03
+            and metered_ratio > 1.00
+            and inflow_ratio > 1.00
         )
         sustained_pure_heat = (
             metered_ratio > 1.05
@@ -247,10 +250,7 @@ def run_temporal(
             and al_excess_kl < max(abs(al_med) * 0.8, 15.0)
         )
         demand_surge = bool(
-            (not billing_artifact)
-            and metered_ratio > 1.05
-            and inflow_ratio > 1.05
-            and (dod_joint_surge or sustained_pure_heat)
+            (not billing_artifact) and (dod_joint_surge or sustained_pure_heat)
         )
         demand_excess_kl = max(0.0, cur_m - m_med)
 
