@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, Clock, Shield, User } from "lucide-react";
 import { api, formatUtcAndLocal } from "./api";
 import { CasesView } from "./components/CasesView";
 import { CommandView } from "./components/CommandView";
@@ -7,18 +7,22 @@ import { DmaMap } from "./components/DmaMap";
 import { InlineInspector } from "./components/InlineInspector";
 import { ObservabilityView } from "./components/ObservabilityView";
 import { Sidebar, type NavTab } from "./components/Sidebar";
-import type {
-  AuditEntry,
-  CaseRecord,
-  ChaosState,
-  CrewRecord,
-  CriticalSite,
-  HealthResponse,
-  PrioritiesResponse,
-  PriorityDetailResponse,
-  QuarantineRow,
-  ReportCluster,
-  ScenarioState,
+import { UserPortalView } from "./components/UserPortalView";
+import {
+  ACTIVE_OPERATORS,
+  type AuditEntry,
+  type CaseRecord,
+  type ChaosState,
+  type CrewRecord,
+  type CriticalSite,
+  type HealthResponse,
+  type PanelMode,
+  type PrioritiesResponse,
+  type PriorityDetailResponse,
+  type QuarantineRow,
+  type RecentReportItem,
+  type ReportCluster,
+  type ScenarioState,
 } from "./types";
 
 const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
@@ -75,8 +79,10 @@ const LiveClockPill: React.FC = () => {
 };
 
 export default function App() {
+  const [panelMode, setPanelMode] = useState<PanelMode>("controller");
   const [activeTab, setActiveTab] = useState<NavTab>("queue");
   const [operator, setOperator] = useState("coord_rahim");
+  const [lastControllerActor, setLastControllerActor] = useState("coord_rahim");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(
     null
@@ -87,6 +93,7 @@ export default function App() {
   const [criticalSites, setCriticalSites] = useState<CriticalSite[]>([]);
   const [crews, setCrews] = useState<CrewRecord[]>([]);
   const [clusters, setClusters] = useState<ReportCluster[]>([]);
+  const [recentReports, setRecentReports] = useState<RecentReportItem[]>([]);
   const [cases, setCases] = useState<CaseRecord[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [scenarioState, setScenarioState] = useState<ScenarioState | null>(null);
@@ -127,6 +134,7 @@ export default function App() {
         qRes,
         ltRes,
         valRes,
+        repRes,
       ] = await Promise.all([
         api.getPriorities(),
         api.getGeoDmas(),
@@ -143,6 +151,7 @@ export default function App() {
         api.getQuarantine(),
         api.getLoadTestLatest(),
         api.getValidationLatest(),
+        api.getRecentReports(60),
       ]);
 
       setPriorities(pRes);
@@ -160,6 +169,7 @@ export default function App() {
       if (!qRes.degraded_read_only) setQuarantine(qRes.items);
       setLoadTest(ltRes);
       setValidation(valRes);
+      if (!repRes.degraded_read_only) setRecentReports(repRes.reports);
     } catch (err: any) {
       showToast("err", `Refresh failed: ${err?.message ?? err}`);
     }
@@ -379,20 +389,89 @@ export default function App() {
     }
   };
 
+  const handleOperatorChange = (nextOp: string) => {
+    setOperator(nextOp);
+    const meta = ACTIVE_OPERATORS.find((a) => a.id === nextOp);
+    if (meta?.panel === "user") {
+      setPanelMode("user");
+    } else {
+      setLastControllerActor(nextOp);
+      setPanelMode("controller");
+    }
+  };
+
+  const handlePanelModeChange = (nextMode: PanelMode) => {
+    setPanelMode(nextMode);
+    if (nextMode === "user") {
+      setOperator("User_Muntasirul");
+    } else {
+      const currentMeta = ACTIVE_OPERATORS.find((a) => a.id === operator);
+      if (currentMeta?.panel === "user") {
+        setOperator(lastControllerActor || "coord_rahim");
+      }
+    }
+  };
+
+  const handleSubmitCitizenReport = async (payload: {
+    text: string;
+    channel: string;
+    landmark: string | null;
+    dma_id_hint: string | null;
+  }) => {
+    try {
+      const res = await api.submitCitizenReport(payload, operator);
+      await refreshAll();
+      const targetDma = res.nlp?.location?.resolved_dma_id;
+      if (targetDma) {
+        setSelectedDmaId(targetDma);
+        await loadDetail(targetDma);
+      }
+      showToast(
+        "ok",
+        `Submitted ${res.report_id} (${res.nlp.intents.join(", ")}) as ${res.submitted_by}`
+      );
+      return res;
+    } catch (err: any) {
+      showToast("err", err?.message ?? String(err));
+      throw err;
+    }
+  };
+
+  const handleInspectInController = (dmaId?: string | null) => {
+    handlePanelModeChange("controller");
+    setActiveTab("queue");
+    if (dmaId) {
+      setSelectedDmaId(dmaId);
+      loadDetail(dmaId);
+    }
+  };
+
   const readOnly = Boolean(priorities?.degraded_read_only || chaos?.db_fail);
   const openCaseCount = cases.filter((c) => c.status !== "closed").length;
+  const userReportCount = recentReports.filter(
+    (r) => r.source === "user_portal"
+  ).length;
   const degradedDmas = priorities?.degraded_dmas ?? [];
   const disabledRoles = chaos?.disabled_roles ?? [];
-  const hdr = VIEW_TITLE[activeTab];
+  const hdr =
+    panelMode === "user"
+      ? {
+          title: "Dhaka Citizen Water Complaint Portal",
+          subtitle:
+            "Report water outages, low pressure, pipe leaks, or waterlogging in বাংলা, Banglish, or English",
+        }
+      : VIEW_TITLE[activeTab];
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:flex-row">
       {/* Left Sidebar (Civic Daylight) */}
       <Sidebar
+        panelMode={panelMode}
+        onPanelModeChange={handlePanelModeChange}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         operator={operator}
-        onOperatorChange={setOperator}
+        onOperatorChange={handleOperatorChange}
         priorities={priorities}
         scenarioState={scenarioState}
         chaos={chaos}
@@ -402,6 +481,7 @@ export default function App() {
         onToggleRole={handleToggleRole}
         onToggleDbFail={handleToggleDbFail}
         openCaseCount={openCaseCount}
+        userReportCount={userReportCount}
       />
 
       {/* Main Content Area */}
@@ -417,6 +497,31 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  handlePanelModeChange(
+                    panelMode === "user" ? "controller" : "user"
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                  panelMode === "user"
+                    ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                    : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                }`}
+              >
+                {panelMode === "user" ? (
+                  <>
+                    <Shield className="h-3.5 w-3.5" />
+                    Switch to Controller
+                  </>
+                ) : (
+                  <>
+                    <User className="h-3.5 w-3.5" />
+                    Switch to User Panel
+                  </>
+                )}
+              </button>
               <LiveClockPill />
               <span
                 title="Dataset simulated operational clock (as_of) used for SLA, shift windows & Scenario C lag"
@@ -484,66 +589,79 @@ export default function App() {
 
         {/* Active View Content */}
         <main className="mx-auto max-w-[1440px] p-5">
-          {activeTab === "queue" && (
-            <CommandView
-              priorities={priorities}
-              crews={crews}
-              clusters={clusters}
-              selectedDmaId={selectedDmaId}
-              onSelectDma={setSelectedDmaId}
-              detail={detail}
-              detailLoading={detailLoading}
-              onOpenCase={handleOpenCaseFromInspector}
+          {panelMode === "user" ? (
+            <UserPortalView
+              operator={operator}
+              items={priorities?.items ?? []}
+              recentReports={recentReports}
               readOnly={readOnly}
+              onSubmitReport={handleSubmitCitizenReport}
+              onInspectInController={handleInspectInController}
             />
-          )}
-
-          {activeTab === "map" && (
-            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-              <div className="xl:col-span-7">
-                <DmaMap
-                  geoDmas={geoDmas}
-                  criticalSites={criticalSites}
+          ) : (
+            <>
+              {activeTab === "queue" && (
+                <CommandView
+                  priorities={priorities}
+                  crews={crews}
                   clusters={clusters}
                   selectedDmaId={selectedDmaId}
                   onSelectDma={setSelectedDmaId}
-                />
-              </div>
-              <div className="xl:col-span-5">
-                <InlineInspector
                   detail={detail}
-                  loading={detailLoading}
+                  detailLoading={detailLoading}
                   onOpenCase={handleOpenCaseFromInspector}
                   readOnly={readOnly}
                 />
-              </div>
-            </div>
-          )}
+              )}
 
-          {activeTab === "cases" && (
-            <CasesView
-              cases={cases}
-              crews={crews}
-              audit={audit}
-              priorities={priorities?.items ?? []}
-              readOnly={readOnly}
-              onCreateCase={handleCreateCase}
-              onAssign={handleAssign}
-              onTransition={handleTransition}
-            />
-          )}
+              {activeTab === "map" && (
+                <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+                  <div className="xl:col-span-7">
+                    <DmaMap
+                      geoDmas={geoDmas}
+                      criticalSites={criticalSites}
+                      clusters={clusters}
+                      selectedDmaId={selectedDmaId}
+                      onSelectDma={setSelectedDmaId}
+                    />
+                  </div>
+                  <div className="xl:col-span-5">
+                    <InlineInspector
+                      detail={detail}
+                      loading={detailLoading}
+                      onOpenCase={handleOpenCaseFromInspector}
+                      readOnly={readOnly}
+                    />
+                  </div>
+                </div>
+              )}
 
-          {activeTab === "observability" && (
-            <ObservabilityView
-              health={health}
-              summary={obsSummary}
-              logs={obsLogs}
-              quarantine={quarantine}
-              loadTest={loadTest}
-              validation={validation}
-              readOnly={readOnly}
-              onUploadCsv={handleUploadCsv}
-            />
+              {activeTab === "cases" && (
+                <CasesView
+                  cases={cases}
+                  crews={crews}
+                  audit={audit}
+                  priorities={priorities?.items ?? []}
+                  readOnly={readOnly}
+                  onCreateCase={handleCreateCase}
+                  onAssign={handleAssign}
+                  onTransition={handleTransition}
+                />
+              )}
+
+              {activeTab === "observability" && (
+                <ObservabilityView
+                  health={health}
+                  summary={obsSummary}
+                  logs={obsLogs}
+                  quarantine={quarantine}
+                  loadTest={loadTest}
+                  validation={validation}
+                  readOnly={readOnly}
+                  onUploadCsv={handleUploadCsv}
+                />
+              )}
+            </>
           )}
         </main>
       </div>

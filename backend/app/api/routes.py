@@ -358,7 +358,7 @@ def api_submit_citizen_report(
             "lon": body.lon,
             "duplicate_of": None,
         }
-        clean, reasons = validate_row(
+        clean, reasons, _warnings = validate_row(
             "citizen_reports", raw_row, known_dmas=known_dmas
         )
         if reasons or clean is None:
