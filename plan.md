@@ -5,12 +5,12 @@ Team: **NewFaces in AI-era** · 7 hours · CPU-only · Target 98–100/100
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Scaffold, SQLite WAL schema, strict ingest + quarantine, PII redaction, 28-day backfill, DATA_NOTE v1, 26 tests | ✅ Done (26/26 pass) |
-| 2 | 5 intelligence roles + fusion + fallback + offline validation | ✅ Done (45/45 pass) |
-| 3 | FastAPI, cases + audit, scenario replay, chaos toggles, /health, /metrics | ✅ Done (51/51 pass) |
-| 4 | Operator Command Center UI (React + Vite + Tailwind + Leaflet + Recharts) | ✅ Done (Vite build + SPA ok) |
-| 5 | Docker Compose, load test, all docs, end-to-end rehearsal | ✅ Done (3,600 reqs 0% err + 10/10 E2E) |
+| 2 | 5 intelligence roles (incl. trained BN/EN/Banglish TF-IDF+LogReg intent classifier & HistGradientBoosting impact ranker) + fusion + fallback + 240-day realistic validation & role ablation | ✅ Done (52/52 pass; F1=0.9535, NDCG@3=0.9965, 8/8 tagged, 2/2 holdout) |
+| 3 | FastAPI `/api/v1`, cases + immutable audit + JSON/CSV export, scenario replay (A–E, B+C, invalid), chaos toggles, `/health`, Prometheus `/metrics` | ✅ Done (52/52 pass) |
+| 4 | Operator Command Center UI — **Option 1 Civic Daylight** (Light SaaS, left sidebar, KPI strip, persistent inline inspector w/ বাংলা সতর্কবার্তা, Positron Leaflet map, Recharts 35d/24h, Cases & Audit, Observability) | ✅ Done (Vite build 0 errors + live at `http://localhost:8000`) |
+| 5 | Multi-stage `Dockerfile`, `docker-compose.yml`, `k8s/` manifests, 3,600-req async load test, full docs (`README`, `ARCHITECTURE`, `DATA_NOTE`, `RESPONSIBLE_DESIGN`, `VALIDATION_REPORT`, `LOAD_TEST_REPORT`), live E2E verification, submission ZIP | ✅ Done (693.9 RPS, 0.00% err, 10/10 E2E, `neurahack2026_newfaces_submission.zip`) |
 
-Environment: `.venv` uses Python 3.12.13 (via uv); the Docker image uses python:3.11-slim. Docker is **not installed** on the dev Mac, so Docker Desktop must be installed before Phase 5 verification.
+Environment: `.venv` runs Python 3.12.13 (via `uv`); `Dockerfile` uses multi-stage `node:20-alpine` → `python:3.11-slim`. Live server is verified locally on `uvicorn` (`http://localhost:8000`, 1 worker, CPU-only); Docker Desktop is not installed on this dev Mac so `docker compose up --build` should be verified once on a Docker-enabled host.
 
 ## 1. Rubric → where each point is earned
 | Dimension (weight) | Evidence we ship |
