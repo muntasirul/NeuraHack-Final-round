@@ -26,11 +26,12 @@ import {
   YAxis,
 } from "recharts";
 import { formatUtcAndLocal } from "../api";
-import type { PriorityDetailResponse } from "../types";
+import type { PriorityDetailResponse, RecentReportItem } from "../types";
 
 interface Props {
   detail: PriorityDetailResponse | null;
   loading: boolean;
+  recentReports?: RecentReportItem[];
   onOpenCase: (
     dmaId: string,
     pattern: string,
@@ -60,6 +61,7 @@ const MATRIX_STYLE: Record<string, string> = {
 export const InlineInspector: React.FC<Props> = ({
   detail,
   loading,
+  recentReports = [],
   onOpenCase,
   readOnly,
 }) => {
@@ -347,6 +349,44 @@ export const InlineInspector: React.FC<Props> = ({
                 ))}
               </ul>
             </div>
+
+            {/* Citizen Reports for Selected DMA */}
+            {recentReports.filter((r) => r.resolved_dma_id === item.dma_id)
+              .length > 0 && (
+              <div>
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Citizen Complaints for {item.dma_id} (DB)
+                </div>
+                <div className="space-y-1.5">
+                  {recentReports
+                    .filter((r) => r.resolved_dma_id === item.dma_id)
+                    .slice(0, 5)
+                    .map((r) => (
+                      <div
+                        key={r.report_id}
+                        className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                          r.source === "user_portal"
+                            ? "border-emerald-200 bg-emerald-50/70"
+                            : "border-slate-200 bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px]">
+                          <span className="font-bold text-slate-800">
+                            {r.report_id}
+                            {r.submitted_by ? ` (${r.submitted_by})` : ""}
+                          </span>
+                          <span className="text-sky-700">
+                            {r.intents.join(", ")}
+                          </span>
+                        </div>
+                        <p className="font-bengali mt-0.5 text-slate-800">
+                          {r.text}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {/* Caveats */}
             {exp.caveats.length > 0 && (

@@ -251,6 +251,8 @@ export interface RecentReportItem {
   channel: string;
   text: string;
   landmark: string | null;
+  lat?: number | null;
+  lon?: number | null;
   source: string;
   submitted_by: string | null;
   detected_language: string;
@@ -268,6 +270,17 @@ export interface RecentReportItem {
     owner_crew_id: string | null;
     updated_at: string | null;
   } | null;
+}
+
+export interface LandmarkRecord {
+  landmark_id: string;
+  landmark: string;
+  aliases: string[];
+  dma_id: string;
+  dma_name: string;
+  zone_code: string;
+  lat: number;
+  lon: number;
 }
 
 export interface UserReportSubmissionResponse {

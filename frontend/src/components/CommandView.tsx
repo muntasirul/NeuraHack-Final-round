@@ -2,15 +2,20 @@ import React from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  FolderPlus,
+  MapPin,
+  MessageSquareText,
   Radio,
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { formatUtcAndLocal } from "../api";
 import type {
   CrewRecord,
   PrioritiesResponse,
   PriorityDetailResponse,
   PriorityItem,
+  RecentReportItem,
   ReportCluster,
 } from "../types";
 import { InlineInspector } from "./InlineInspector";
@@ -19,6 +24,7 @@ interface Props {
   priorities: PrioritiesResponse | null;
   crews: CrewRecord[];
   clusters: ReportCluster[];
+  recentReports: RecentReportItem[];
   selectedDmaId: string | null;
   onSelectDma: (dmaId: string) => void;
   detail: PriorityDetailResponse | null;
@@ -85,6 +91,7 @@ export const CommandView: React.FC<Props> = ({
   priorities,
   crews,
   clusters,
+  recentReports,
   selectedDmaId,
   onSelectDma,
   detail,
@@ -213,9 +220,10 @@ export const CommandView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Main Split: Clean Light SaaS Queue Table (7 cols) + Persistent Inspector (5 cols) */}
+      {/* Main Split: Clean Light SaaS Queue Table + Live Citizen Complaints (7 cols) + Persistent Inspector (5 cols) */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
+        <div className="space-y-4 xl:col-span-7">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
@@ -362,6 +370,123 @@ export const CommandView: React.FC<Props> = ({
               </tbody>
             </table>
           </div>
+          </div>
+
+          {/* Live Citizen Complaints Feed (Directly Visible on Controller Panel) */}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <MessageSquareText className="h-4 w-4 text-emerald-600" />
+                <div>
+                  <h2 className="text-xs font-bold text-slate-900">
+                    Live Citizen Complaints Feed (SQLite DB)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Real-time submissions from User Portal &amp; citizen channels
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                {recentReports.filter((r) => r.source === "user_portal").length}{" "}
+                User Portal · {recentReports.length} Total
+              </span>
+            </div>
+
+            {recentReports.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-500">
+                No citizen complaints recorded yet.
+              </div>
+            ) : (
+              <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                {recentReports.slice(0, 12).map((r) => {
+                  const isPortal = r.source === "user_portal";
+                  const dmaItem = items.find((i) => i.dma_id === r.resolved_dma_id);
+                  return (
+                    <div
+                      key={r.report_id}
+                      className={`px-4 py-2.5 text-xs transition hover:bg-slate-50 ${
+                        isPortal ? "bg-emerald-50/35" : ""
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-slate-900">
+                            {r.report_id}
+                          </span>
+                          {isPortal && (
+                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-800">
+                              User Portal{r.submitted_by ? ` · ${r.submitted_by}` : ""}
+                            </span>
+                          )}
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-slate-600">
+                            {r.channel}
+                          </span>
+                          {r.intents.map((intent) => (
+                            <span
+                              key={intent}
+                              className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-sky-700 ring-1 ring-sky-200"
+                            >
+                              {intent}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {r.resolved_dma_id && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectDma(r.resolved_dma_id!)}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-700 transition hover:border-sky-300 hover:bg-sky-50"
+                            >
+                              Inspect {r.resolved_dma_id}
+                            </button>
+                          )}
+                          {r.resolved_dma_id && dmaItem && !r.linked_case && (
+                            <button
+                              type="button"
+                              disabled={readOnly}
+                              onClick={() =>
+                                onOpenCase(
+                                  dmaItem.dma_id,
+                                  dmaItem.pattern,
+                                  dmaItem.safe_next_step,
+                                  dmaItem.rank
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-md bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-sky-700 disabled:opacity-40"
+                            >
+                              <FolderPlus className="h-3 w-3" />
+                              Open Case
+                            </button>
+                          )}
+                          {r.linked_case && (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-700 ring-1 ring-emerald-200">
+                              {r.linked_case.case_id}: {r.linked_case.status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="font-bengali mt-1 text-[12.5px] text-slate-800">
+                        {r.text}
+                      </p>
+
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-sky-600" />
+                          {r.dma_name ?? r.resolved_dma_id ?? "Unresolved"}
+                          {r.landmark ? ` · ${r.landmark}` : ""}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          {formatUtcAndLocal(r.ts)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right: Persistent Inline Deep Inspector */}
@@ -369,6 +494,7 @@ export const CommandView: React.FC<Props> = ({
           <InlineInspector
             detail={detail}
             loading={detailLoading}
+            recentReports={recentReports}
             onOpenCase={onOpenCase}
             readOnly={readOnly}
           />

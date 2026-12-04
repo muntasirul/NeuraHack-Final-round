@@ -49,6 +49,9 @@ class ChaosDbRequest(BaseModel):
 class NlpPreviewRequest(BaseModel):
     text: str = Field(..., min_length=2, max_length=600)
     landmark: str | None = None
+    dma_id_hint: str | None = None
+    lat: float | None = None
+    lon: float | None = None
 
 
 class CitizenReportCreateRequest(BaseModel):

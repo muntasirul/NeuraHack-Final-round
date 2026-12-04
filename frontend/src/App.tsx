@@ -16,6 +16,7 @@ import {
   type CrewRecord,
   type CriticalSite,
   type HealthResponse,
+  type LandmarkRecord,
   type PanelMode,
   type PrioritiesResponse,
   type PriorityDetailResponse,
@@ -91,6 +92,7 @@ export default function App() {
   const [priorities, setPriorities] = useState<PrioritiesResponse | null>(null);
   const [geoDmas, setGeoDmas] = useState<any>(null);
   const [criticalSites, setCriticalSites] = useState<CriticalSite[]>([]);
+  const [landmarks, setLandmarks] = useState<LandmarkRecord[]>([]);
   const [crews, setCrews] = useState<CrewRecord[]>([]);
   const [clusters, setClusters] = useState<ReportCluster[]>([]);
   const [recentReports, setRecentReports] = useState<RecentReportItem[]>([]);
@@ -135,6 +137,7 @@ export default function App() {
         ltRes,
         valRes,
         repRes,
+        lmRes,
       ] = await Promise.all([
         api.getPriorities(),
         api.getGeoDmas(),
@@ -152,11 +155,13 @@ export default function App() {
         api.getLoadTestLatest(),
         api.getValidationLatest(),
         api.getRecentReports(60),
+        api.getLandmarks(),
       ]);
 
       setPriorities(pRes);
       if (!gRes.degraded_read_only) setGeoDmas(gRes);
       if (!sRes.degraded_read_only) setCriticalSites(sRes.sites);
+      if (!lmRes.degraded_read_only) setLandmarks(lmRes.landmarks);
       setCrews((prev) =>
         !crRes.degraded_read_only || prev.length === 0 ? crRes.crews : prev
       );
@@ -419,6 +424,8 @@ export default function App() {
     channel: string;
     landmark: string | null;
     dma_id_hint: string | null;
+    lat: number | null;
+    lon: number | null;
   }) => {
     try {
       const res = await api.submitCitizenReport(payload, operator);
@@ -595,6 +602,9 @@ export default function App() {
             <UserPortalView
               operator={operator}
               items={priorities?.items ?? []}
+              geoDmas={geoDmas}
+              landmarks={landmarks}
+              criticalSites={criticalSites}
               recentReports={recentReports}
               readOnly={readOnly}
               onSubmitReport={handleSubmitCitizenReport}
@@ -607,6 +617,7 @@ export default function App() {
                   priorities={priorities}
                   crews={crews}
                   clusters={clusters}
+                  recentReports={recentReports}
                   selectedDmaId={selectedDmaId}
                   onSelectDma={setSelectedDmaId}
                   detail={detail}
@@ -631,6 +642,7 @@ export default function App() {
                     <InlineInspector
                       detail={detail}
                       loading={detailLoading}
+                      recentReports={recentReports}
                       onOpenCase={handleOpenCaseFromInspector}
                       readOnly={readOnly}
                     />

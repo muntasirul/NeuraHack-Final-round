@@ -145,6 +145,12 @@ def test_validation_and_nlp_preview_and_confidence_drivers(tmp_path: Path) -> No
 def test_citizen_report_portal_workflow_and_actors(tmp_path: Path) -> None:
     app = create_app(db_path=tmp_path / "portal.db")
     with TestClient(app) as client:
+        # 0. Landmarks endpoint serves DB gazetteer for dynamic location selection.
+        lm = client.get("/api/v1/landmarks").json()
+        assert lm["degraded_read_only"] is False
+        assert len(lm["landmarks"]) == 8
+        assert any(x["dma_id"] == "DMA-MDP-019" and x["landmark"] == "Mirpur-12" for x in lm["landmarks"])
+
         # 1. Submit Bangla complaint as User_Muntasirul with a phone number to confirm PII redaction.
         r = client.post(
             "/api/v1/reports",

@@ -233,6 +233,37 @@ def api_get_critical_sites(request: Request) -> dict[str, Any]:
     return {"degraded_read_only": False, "sites": [dict(r) for r in rows]}
 
 
+@router.get("/landmarks")
+def api_get_landmarks(request: Request) -> dict[str, Any]:
+    rt = _rt(request)
+    if rt.db_fail:
+        return {"degraded_read_only": True, "landmarks": []}
+    with rt.lock:
+        rows = rt.conn.execute(
+            """
+            SELECT l.landmark_id, l.landmark, l.aliases, l.dma_id, l.lat, l.lon,
+                   m.name AS dma_name, m.zone_code
+            FROM landmark_gazetteer l
+            JOIN dma_master m ON m.dma_id = l.dma_id
+            ORDER BY l.landmark_id
+            """
+        ).fetchall()
+    landmarks = [
+        {
+            "landmark_id": str(r["landmark_id"]),
+            "landmark": str(r["landmark"]),
+            "aliases": json.loads(str(r["aliases"])),
+            "dma_id": str(r["dma_id"]),
+            "dma_name": str(r["dma_name"]),
+            "zone_code": str(r["zone_code"]),
+            "lat": float(r["lat"]),
+            "lon": float(r["lon"]),
+        }
+        for r in rows
+    ]
+    return {"degraded_read_only": False, "landmarks": landmarks}
+
+
 @router.get("/crews")
 def api_get_crews(request: Request) -> dict[str, Any]:
     rt = _rt(request)
@@ -360,6 +391,18 @@ def api_submit_citizen_report(
             "bn" if det_lang == "bn" else ("mixed" if det_lang == "banglish" else "en")
         )
 
+        # Resolve fallback lat/lon from selected DMA centroid when user picks a DMA without dropping a map pin.
+        lat_val = body.lat
+        lon_val = body.lon
+        if (lat_val is None or lon_val is None) and dma_hint and dma_hint in known_dmas:
+            dma_row = rt.conn.execute(
+                "SELECT centroid_lat, centroid_lon FROM dma_master WHERE dma_id = ?",
+                (dma_hint,),
+            ).fetchone()
+            if dma_row:
+                lat_val = float(dma_row["centroid_lat"])
+                lon_val = float(dma_row["centroid_lon"])
+
         raw_row = {
             "report_id": report_id,
             "ts": as_of,
@@ -368,8 +411,8 @@ def api_submit_citizen_report(
             "language": schema_lang,
             "landmark": safe_landmark,
             "dma_id_hint": dma_hint,
-            "lat": body.lat,
-            "lon": body.lon,
+            "lat": lat_val,
+            "lon": lon_val,
             "duplicate_of": None,
         }
         clean, reasons, _warnings = validate_row(
@@ -400,15 +443,14 @@ def api_submit_citizen_report(
             ingested_at=ingested_at,
         )
 
-        nlp = preview_report_nlp(rt.conn, text=safe_text, landmark=safe_landmark)
-        if dma_hint and dma_hint in known_dmas:
-            nlp["location"] = {
-                "resolved_dma_id": dma_hint,
-                "geo_confidence": 0.95,
-                "resolution_method": "dma_id_hint",
-                "needs_review": False,
-                "matched_alias": None,
-            }
+        nlp = preview_report_nlp(
+            rt.conn,
+            text=safe_text,
+            landmark=safe_landmark,
+            dma_id_hint=dma_hint,
+            lat=lat_val,
+            lon=lon_val,
+        )
 
         append_audit(
             rt.conn,
@@ -523,6 +565,8 @@ def api_get_recent_reports(
                 "channel": str(r["channel"]),
                 "text": str(r["text"]),
                 "landmark": r["landmark"],
+                "lat": float(r["lat"]) if r["lat"] is not None else None,
+                "lon": float(r["lon"]) if r["lon"] is not None else None,
                 "source": str(r["source"]),
                 "submitted_by": audit_actors.get(rid),
                 "detected_language": an.get("detected_language") or str(r["language_tag"]),
@@ -1074,4 +1118,11 @@ def api_nlp_preview(request: Request, body: NlpPreviewRequest) -> dict[str, Any]
     if rt.db_fail:
         raise HTTPException(status_code=503, detail="DB unavailable in read-only mode")
     with rt.lock:
-        return preview_report_nlp(rt.conn, text=body.text, landmark=body.landmark)
+        return preview_report_nlp(
+            rt.conn,
+            text=body.text,
+            landmark=body.landmark,
+            dma_id_hint=body.dma_id_hint,
+            lat=body.lat,
+            lon=body.lon,
+        )

@@ -5,6 +5,7 @@ import type {
   CrewRecord,
   CriticalSite,
   HealthResponse,
+  LandmarkRecord,
   PrioritiesResponse,
   PriorityDetailResponse,
   QuarantineRow,
@@ -49,6 +50,8 @@ export const api = {
   getGeoDmas: () => req<any>("/api/v1/geo/dmas"),
   getCriticalSites: () =>
     req<{ degraded_read_only: boolean; sites: CriticalSite[] }>("/api/v1/critical-sites"),
+  getLandmarks: () =>
+    req<{ degraded_read_only: boolean; landmarks: LandmarkRecord[] }>("/api/v1/landmarks"),
   getCrews: () =>
     req<{ as_of: string; degraded_read_only: boolean; crews: CrewRecord[] }>("/api/v1/crews"),
   getReportClusters: () =>
@@ -68,6 +71,8 @@ export const api = {
       language?: string;
       landmark?: string | null;
       dma_id_hint?: string | null;
+      lat?: number | null;
+      lon?: number | null;
     },
     operator: string
   ) =>
@@ -156,10 +161,24 @@ export const api = {
     ),
   getLoadTestLatest: () => req<any>("/api/v1/loadtest/latest"),
   getValidationLatest: () => req<any>("/api/v1/validation/latest"),
-  previewNlp: (text: string, landmark?: string) =>
+  previewNlp: (
+    text: string,
+    opts?: {
+      landmark?: string;
+      dma_id_hint?: string;
+      lat?: number | null;
+      lon?: number | null;
+    }
+  ) =>
     req<any>("/api/v1/nlp/preview", {
       method: "POST",
-      body: JSON.stringify({ text, landmark: landmark || undefined }),
+      body: JSON.stringify({
+        text,
+        landmark: opts?.landmark || undefined,
+        dma_id_hint: opts?.dma_id_hint || undefined,
+        lat: opts?.lat ?? undefined,
+        lon: opts?.lon ?? undefined,
+      }),
     }),
   uploadIngestCsv: (file: File, entity = "dma_metrics", source = "api") => {
     const fd = new FormData();

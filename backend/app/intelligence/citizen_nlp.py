@@ -727,6 +727,9 @@ def preview_report_nlp(
     conn: sqlite3.Connection,
     text: str,
     landmark: str | None = None,
+    dma_id_hint: str | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
 ) -> dict[str, Any]:
     """Run live read-only bilingual NLP + geo resolution preview on a custom citizen report."""
     t0 = time.perf_counter()
@@ -736,7 +739,14 @@ def preview_report_nlp(
     probs = predict_intent_distribution(text)
     negated_waterlogging = any(neg in norm for neg in _NEGATED_WATERLOGGING)
     geo_ctx = _load_geo_context(conn)
-    loc = resolve_report_location(geo_ctx, text=text, landmark=landmark)
+    loc = resolve_report_location(
+        geo_ctx,
+        text=text,
+        landmark=landmark,
+        dma_id_hint=dma_id_hint,
+        lat=lat,
+        lon=lon,
+    )
     return {
         "raw_text": text,
         "normalized_text": norm,
