@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.DS_Store
+data/*.db*
+data/snapshot.json
+frontend/node_modules
+frontend/dist
+Data_Pack.zip
+NeuraHack_2026___AI_Hackathon_Problem_Statement.pdf
+*.zip

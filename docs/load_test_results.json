@@ -1,0 +1,105 @@
+{
+  "run_at_utc": "2026-12-04T04:51:00Z",
+  "target_environment": "local uvicorn (1 worker, CPU-only; Docker not installed on dev host)",
+  "base_url": "http://127.0.0.1:8000",
+  "host": "Darwin arm64 (Python 3.12.13)",
+  "requests_per_cell": 600,
+  "benchmarks": [
+    {
+      "endpoint": "GET /api/v1/priorities",
+      "concurrency": 10,
+      "total_requests": 600,
+      "elapsed_s": 0.865,
+      "rps": 693.9,
+      "p50_ms": 8.37,
+      "p95_ms": 20.92,
+      "p99_ms": 27.18,
+      "max_ms": 719.98,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    },
+    {
+      "endpoint": "GET /api/v1/priorities",
+      "concurrency": 25,
+      "total_requests": 600,
+      "elapsed_s": 1.138,
+      "rps": 527.3,
+      "p50_ms": 31.68,
+      "p95_ms": 120.86,
+      "p99_ms": 164.2,
+      "max_ms": 253.22,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    },
+    {
+      "endpoint": "GET /api/v1/priorities",
+      "concurrency": 50,
+      "total_requests": 600,
+      "elapsed_s": 1.046,
+      "rps": 573.8,
+      "p50_ms": 57.86,
+      "p95_ms": 243.72,
+      "p99_ms": 345.34,
+      "max_ms": 501.33,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    },
+    {
+      "endpoint": "POST /api/v1/ingest/metrics",
+      "concurrency": 10,
+      "total_requests": 600,
+      "elapsed_s": 0.924,
+      "rps": 649.6,
+      "p50_ms": 11.4,
+      "p95_ms": 26.88,
+      "p99_ms": 53.69,
+      "max_ms": 554.83,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    },
+    {
+      "endpoint": "POST /api/v1/ingest/metrics",
+      "concurrency": 25,
+      "total_requests": 600,
+      "elapsed_s": 1.551,
+      "rps": 386.8,
+      "p50_ms": 49.45,
+      "p95_ms": 154.87,
+      "p99_ms": 214.04,
+      "max_ms": 355.09,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    },
+    {
+      "endpoint": "POST /api/v1/ingest/metrics",
+      "concurrency": 50,
+      "total_requests": 600,
+      "elapsed_s": 1.484,
+      "rps": 404.4,
+      "p50_ms": 79.38,
+      "p95_ms": 332.85,
+      "p99_ms": 541.15,
+      "max_ms": 849.73,
+      "errors": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 600
+      }
+    }
+  ]
+}

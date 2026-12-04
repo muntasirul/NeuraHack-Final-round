@@ -8,7 +8,7 @@ Team: **NewFaces in AI-era** · 7 hours · CPU-only · Target 98–100/100
 | 2 | 5 intelligence roles + fusion + fallback + offline validation | ✅ Done (45/45 pass) |
 | 3 | FastAPI, cases + audit, scenario replay, chaos toggles, /health, /metrics | ✅ Done (51/51 pass) |
 | 4 | Operator Command Center UI (React + Vite + Tailwind + Leaflet + Recharts) | ✅ Done (Vite build + SPA ok) |
-| 5 | Docker Compose, load test, all docs, end-to-end rehearsal | ⏳ Next |
+| 5 | Docker Compose, load test, all docs, end-to-end rehearsal | ✅ Done (3,600 reqs 0% err + 10/10 E2E) |
 
 Environment: `.venv` uses Python 3.12.13 (via uv); the Docker image uses python:3.11-slim. Docker is **not installed** on the dev Mac, so Docker Desktop must be installed before Phase 5 verification.
 

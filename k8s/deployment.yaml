@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: water-loss-command-platform
+  labels:
+    app: water-loss-command-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: water-loss-command-platform
+  template:
+    metadata:
+      labels:
+        app: water-loss-command-platform
+    spec:
+      containers:
+        - name: app
+          image: neurahack-water-command:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: DATA_PACK_DIR
+              value: /app/Data_Pack
+            - name: DB_PATH
+              value: /app/data/neurahack.db
+            - name: DEFAULT_AS_OF
+              value: "2025-12-01T18:00:00Z"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: state-data
+              mountPath: /app/data
+      volumes:
+        - name: state-data
+          emptyDir: {}
