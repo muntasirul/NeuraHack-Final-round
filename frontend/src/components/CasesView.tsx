@@ -40,12 +40,12 @@ interface Props {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  new: "bg-slate-700 text-slate-200",
-  assigned: "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-500/40",
-  acknowledged: "bg-blue-500/25 text-blue-200 ring-1 ring-blue-500/40",
-  investigating: "bg-amber-500/25 text-amber-200 ring-1 ring-amber-500/40",
-  escalated: "bg-rose-500/25 text-rose-200 ring-1 ring-rose-500/40",
-  closed: "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40",
+  new: "bg-slate-100 text-slate-700 border-slate-200",
+  assigned: "bg-sky-50 text-sky-700 border-sky-200",
+  acknowledged: "bg-blue-50 text-blue-700 border-blue-200",
+  investigating: "bg-amber-50 text-amber-800 border-amber-200",
+  escalated: "bg-rose-50 text-rose-700 border-rose-200",
+  closed: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
 const WORKFLOW_STEPS = [
@@ -75,19 +75,19 @@ function CaseProgressStepper({ status }: { status: CaseRecord["status"] }) {
             ? "bg-rose-500"
             : done
             ? status === "closed"
-              ? "bg-emerald-400"
-              : "bg-cyan-400"
-            : "bg-slate-800";
+              ? "bg-emerald-500"
+              : "bg-sky-600"
+            : "bg-slate-200";
         return (
           <div key={step} className="flex flex-1 flex-col gap-1">
             <div className={`h-1.5 rounded-full transition-all ${barColor}`} />
             <span
               className={`text-center font-mono text-[9px] uppercase ${
                 isEscalated && idx === 3
-                  ? "font-bold text-rose-300"
+                  ? "font-bold text-rose-700"
                   : done
-                  ? "text-slate-200"
-                  : "text-slate-500"
+                  ? "font-semibold text-slate-700"
+                  : "text-slate-400"
               }`}
             >
               {label}
@@ -131,22 +131,21 @@ export const CasesView: React.FC<Props> = ({
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* Left 60%: Human-in-the-Loop Cases Workspace */}
+      {/* Left 60%: Cases Workspace */}
       <div className="space-y-4 xl:col-span-7">
-        {/* Inline Create Case Bar */}
         <form
           onSubmit={handleCreate}
-          className="rounded-xl border border-slate-800 bg-[#111827] p-4"
+          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
         >
-          <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-white">
-            <FolderPlus className="h-4 w-4 text-cyan-400" />
+          <div className="mb-2.5 flex items-center gap-2 text-xs font-bold text-slate-900">
+            <FolderPlus className="h-4 w-4 text-sky-600" />
             Open Human-Owned Investigation Case
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={newDma}
               onChange={(e) => setNewDma(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-2 font-mono text-xs text-slate-100 focus:border-cyan-400 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-800 focus:border-sky-500 focus:bg-white focus:outline-none"
             >
               {priorities.map((p) => (
                 <option key={p.dma_id} value={p.dma_id}>
@@ -159,13 +158,13 @@ export const CasesView: React.FC<Props> = ({
               placeholder="Initial coordinator note (optional)"
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
-              className="min-w-[200px] flex-1 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+              className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none"
             />
             <button
               type="submit"
               disabled={readOnly}
               title={readOnly ? "Read-only snapshot mode active" : "Create case"}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <FolderPlus className="h-3.5 w-3.5" />
               Create Case
@@ -173,11 +172,10 @@ export const CasesView: React.FC<Props> = ({
           </div>
         </form>
 
-        {/* Cases List */}
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#111827]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-4 py-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <ClipboardList className="h-4 w-4 text-cyan-400" />
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ClipboardList className="h-4 w-4 text-sky-600" />
               Active &amp; Historical Cases ({filteredCases.length})
             </div>
             <div className="flex flex-wrap gap-1 text-[11px]">
@@ -195,8 +193,8 @@ export const CasesView: React.FC<Props> = ({
                   onClick={() => setStatusFilter(st)}
                   className={`rounded-md px-2 py-0.5 capitalize transition ${
                     statusFilter === st
-                      ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40"
-                      : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                      ? "bg-sky-50 font-semibold text-sky-700 ring-1 ring-sky-200"
+                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                   }`}
                 >
                   {st}
@@ -206,17 +204,20 @@ export const CasesView: React.FC<Props> = ({
           </div>
 
           {filteredCases.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="p-8 text-center text-xs text-slate-500">
               No cases match this filter. Click{" "}
-              <strong className="text-slate-200">Open Investigation Case</strong>{" "}
-              from any DMA drawer (e.g., <code className="text-cyan-300">DMA-GUL-014</code>)
-              or create one above to demonstrate full human-owned case transitions.
+              <strong className="text-slate-800">Open Case</strong> from the
+              Priority Queue inspector (e.g.,{" "}
+              <code className="text-sky-700">DMA-GUL-014</code>) or create one
+              above.
             </div>
           ) : (
-            <div className="divide-y divide-slate-800">
+            <div className="divide-y divide-slate-100">
               {filteredCases.map((c) => {
                 const selectedCrewId = crewPick[c.case_id] ?? "CREW-N1";
-                const chosenCrew = crews.find((cr) => cr.crew_id === selectedCrewId);
+                const chosenCrew = crews.find(
+                  (cr) => cr.crew_id === selectedCrewId
+                );
                 const needsOverride = chosenCrew ? !chosenCrew.available_now : false;
                 const note = noteInput[c.case_id] ?? "";
                 const overrideReason = overrideInput[c.case_id] ?? "";
@@ -226,78 +227,76 @@ export const CasesView: React.FC<Props> = ({
                   <div key={c.case_id} className="space-y-3 p-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-white">
+                        <span className="font-mono text-sm font-bold text-slate-900">
                           {c.case_id}
                         </span>
-                        <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-cyan-300">
+                        <span className="rounded-md bg-sky-50 px-2 py-0.5 font-mono font-semibold text-sky-800 ring-1 ring-sky-200">
                           {c.dma_id}
                         </span>
                         {c.wo_id && (
-                          <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-slate-300">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700">
                             WO: {c.wo_id}
                           </span>
                         )}
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
                             STATUS_BADGE[c.status] ?? STATUS_BADGE.new
                           }`}
                         >
                           {c.status}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                      <span className="font-mono text-[10px] tabular-nums text-slate-500">
                         Sim TS: {formatUtcAndLocal(c.sim_ts)}
                       </span>
                     </div>
 
-                    {/* Visual 5-Step Progress Indicator */}
                     <CaseProgressStepper status={c.status} />
 
-                    <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-800/80 bg-[#0B1120] p-2.5 text-[11px] sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] sm:grid-cols-4">
                       <div>
-                        <span className="text-[10px] uppercase text-slate-500">
+                        <span className="text-[10px] uppercase text-slate-400">
                           Owner Crew
                         </span>
-                        <div className="mt-0.5 font-mono font-medium text-slate-200">
+                        <div className="mt-0.5 font-mono font-semibold text-slate-800">
                           {c.owner_crew_id ?? "Unassigned"}
                         </div>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase text-slate-500">
+                        <span className="text-[10px] uppercase text-slate-400">
                           Assignee Role
                         </span>
-                        <div className="mt-0.5 font-mono text-slate-200">
+                        <div className="mt-0.5 font-mono text-slate-700">
                           {c.assignee_role ?? "—"}
                         </div>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase text-slate-500">
+                        <span className="text-[10px] uppercase text-slate-400">
                           Pattern
                         </span>
-                        <div className="mt-0.5 truncate font-mono text-slate-200">
+                        <div className="mt-0.5 truncate font-mono text-slate-700">
                           {c.pattern ?? "—"}
                         </div>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase text-slate-500">
+                        <span className="text-[10px] uppercase text-slate-400">
                           Resolution
                         </span>
-                        <div className="mt-0.5 font-mono font-medium text-emerald-300">
+                        <div className="mt-0.5 font-mono font-semibold text-emerald-700">
                           {c.resolution_code ?? "—"}
                         </div>
                       </div>
                     </div>
 
                     {c.notes && (
-                      <div className="text-[11px] text-slate-300">
-                        <strong className="text-slate-200">Notes:</strong>{" "}
+                      <div className="text-[11px] text-slate-600">
+                        <strong className="text-slate-800">Notes:</strong>{" "}
                         {c.notes}
                       </div>
                     )}
 
-                    {/* Workflow Action Controls */}
                     {c.status !== "closed" && (
-                      <div className="space-y-2.5 rounded-lg border border-slate-800 bg-[#0B1120]/80 p-3">
+                      <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                         <input
                           type="text"
                           placeholder="Action note (recorded in immutable audit log)"
@@ -308,7 +307,7 @@ export const CasesView: React.FC<Props> = ({
                               [c.case_id]: e.target.value,
                             }))
                           }
-                          className="w-full rounded-md border border-slate-700 bg-[#111827] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
                         />
 
                         {(c.status === "new" || c.status === "escalated") && (
@@ -322,7 +321,7 @@ export const CasesView: React.FC<Props> = ({
                                     [c.case_id]: e.target.value,
                                   }))
                                 }
-                                className="rounded-md border border-slate-700 bg-[#111827] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800"
                               >
                                 {crews.map((cr) => (
                                   <option key={cr.crew_id} value={cr.crew_id}>
@@ -335,11 +334,6 @@ export const CasesView: React.FC<Props> = ({
                               </select>
                               <button
                                 disabled={readOnly}
-                                title={
-                                  readOnly
-                                    ? "Read-only snapshot mode active"
-                                    : "Assign crew"
-                                }
                                 onClick={() =>
                                   onAssign(
                                     c.case_id,
@@ -350,21 +344,19 @@ export const CasesView: React.FC<Props> = ({
                                       : undefined
                                   )
                                 }
-                                className="inline-flex items-center gap-1.5 rounded-md bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 <Send className="h-3 w-3" />
                                 Assign Crew
                               </button>
                             </div>
 
-                            {/* Graceful Capacity Override UX: Only shown when selected crew is unavailable/at capacity */}
                             {needsOverride && (
-                              <div className="rounded-md border border-amber-500/40 bg-amber-950/20 p-2">
-                                <div className="mb-1 text-[10px] font-semibold text-amber-300">
-                                  Crew {selectedCrewId} is currently{" "}
+                              <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5">
+                                <div className="mb-1 text-[10px] font-semibold text-amber-900">
+                                  Crew {selectedCrewId} is{" "}
                                   {chosenCrew?.status.replace("_", " ")} / at
-                                  capacity. Provide a justification to confirm
-                                  manual override:
+                                  capacity. Provide a reason for manual override:
                                 </div>
                                 <input
                                   type="text"
@@ -376,7 +368,7 @@ export const CasesView: React.FC<Props> = ({
                                       [c.case_id]: e.target.value,
                                     }))
                                   }
-                                  className="w-full rounded border border-amber-500/40 bg-[#0B1120] px-2 py-1 text-[11px] text-amber-100 placeholder:text-amber-300/40"
+                                  className="w-full rounded border border-amber-300 bg-white px-2 py-1 text-[11px] text-slate-900 placeholder:text-slate-400"
                                 />
                               </div>
                             )}
@@ -391,7 +383,7 @@ export const CasesView: React.FC<Props> = ({
                                 onClick={() =>
                                   onTransition(c.case_id, "acknowledge", note)
                                 }
-                                className="rounded-md bg-blue-500/20 px-2.5 py-1.5 font-medium text-blue-200 ring-1 ring-blue-500/40 transition hover:bg-blue-500/30 disabled:opacity-40"
+                                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-40"
                               >
                                 Acknowledge
                               </button>
@@ -404,7 +396,7 @@ export const CasesView: React.FC<Props> = ({
                                 onClick={() =>
                                   onTransition(c.case_id, "investigate", note)
                                 }
-                                className="rounded-md bg-amber-500/20 px-2.5 py-1.5 font-medium text-amber-200 ring-1 ring-amber-500/40 transition hover:bg-amber-500/30 disabled:opacity-40"
+                                className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-40"
                               >
                                 Investigate
                               </button>
@@ -415,7 +407,7 @@ export const CasesView: React.FC<Props> = ({
                                 onClick={() =>
                                   onTransition(c.case_id, "escalate", note)
                                 }
-                                className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2.5 py-1.5 font-medium text-rose-200 ring-1 ring-rose-500/40 transition hover:bg-rose-500/30 disabled:opacity-40"
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-40"
                               >
                                 <ShieldAlert className="h-3 w-3" />
                                 Escalate
@@ -431,7 +423,7 @@ export const CasesView: React.FC<Props> = ({
                                     [c.case_id]: e.target.value,
                                   }))
                                 }
-                                className="rounded-md border border-slate-700 bg-[#111827] px-2 py-1.5 font-mono text-[11px] text-slate-200"
+                                className="rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-[11px] text-slate-700"
                               >
                                 <option value="leak_repaired">
                                   leak_repaired
@@ -454,7 +446,7 @@ export const CasesView: React.FC<Props> = ({
                                 onClick={() =>
                                   onTransition(c.case_id, "close", note, code)
                                 }
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40"
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Close Case
@@ -472,39 +464,39 @@ export const CasesView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Right 40%: Immutable Audit Timeline with Expandable JSON Diff */}
+      {/* Right 40%: Immutable Audit Log */}
       <div className="xl:col-span-5">
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#111827]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-4 py-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <History className="h-4 w-4 text-emerald-400" />
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <History className="h-4 w-4 text-emerald-600" />
               Immutable Audit Log ({audit.length})
             </div>
             <div className="flex items-center gap-1.5">
               <a
                 href="/api/v1/audit/export?format=json"
                 download="audit_log.json"
-                className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-700"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3 w-3" />
-                Export JSON
+                JSON
               </a>
               <a
                 href="/api/v1/audit/export?format=csv"
                 download="audit_log.csv"
-                className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-700"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3 w-3" />
-                Export CSV
+                CSV
               </a>
             </div>
           </div>
 
-          <div className="max-h-[700px] divide-y divide-slate-800/80 overflow-y-auto">
+          <div className="max-h-[700px] divide-y divide-slate-100 overflow-y-auto">
             {audit.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">
+              <div className="p-8 text-center text-xs text-slate-500">
                 No audit entries yet. Create or transition a case, or replay
-                Scenario E to inspect append-only state transitions.
+                Scenario E to view append-only history.
               </div>
             ) : (
               audit.map((entry) => {
@@ -513,28 +505,28 @@ export const CasesView: React.FC<Props> = ({
                   <div key={entry.id} className="p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300 ring-1 ring-cyan-500/30">
+                        <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">
                           {entry.action}
                         </span>
-                        <span className="font-mono font-semibold text-white">
+                        <span className="font-mono font-bold text-slate-900">
                           {entry.entity_id}
                         </span>
                         <span className="text-[10px] text-slate-400">
                           ({entry.entity_type})
                         </span>
                       </div>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
                         {entry.actor}
                       </span>
                     </div>
 
                     {entry.note && (
-                      <p className="mt-1.5 text-[11px] text-slate-300">
+                      <p className="mt-1 text-[11px] text-slate-600">
                         {entry.note}
                       </p>
                     )}
 
-                    <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-slate-500">
+                    <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-slate-400">
                       <span>
                         Rec: {entry.ts.slice(11, 19)}Z · Sim:{" "}
                         {entry.sim_ts ?? "—"}
@@ -548,7 +540,7 @@ export const CasesView: React.FC<Props> = ({
                               [entry.id]: !isOpen,
                             }))
                           }
-                          className="inline-flex items-center gap-0.5 text-cyan-400 hover:text-cyan-300"
+                          className="inline-flex items-center gap-0.5 font-semibold text-sky-700 hover:text-sky-900"
                         >
                           {isOpen ? (
                             <ChevronDown className="h-3 w-3" />
@@ -561,19 +553,23 @@ export const CasesView: React.FC<Props> = ({
                     </div>
 
                     {isOpen && (
-                      <div className="mt-2 grid grid-cols-1 gap-2 rounded-lg border border-slate-800 bg-[#0B1120] p-2.5 font-mono text-[10px]">
+                      <div className="mt-2 grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-[10px]">
                         {entry.before && (
                           <div>
-                            <div className="mb-0.5 text-rose-300">Before:</div>
-                            <pre className="max-h-28 overflow-auto whitespace-pre-wrap text-slate-400">
+                            <div className="mb-0.5 font-semibold text-rose-700">
+                              Before:
+                            </div>
+                            <pre className="max-h-28 overflow-auto whitespace-pre-wrap text-slate-600">
                               {JSON.stringify(entry.before, null, 2)}
                             </pre>
                           </div>
                         )}
                         {entry.after && (
                           <div>
-                            <div className="mb-0.5 text-emerald-300">After:</div>
-                            <pre className="max-h-28 overflow-auto whitespace-pre-wrap text-slate-300">
+                            <div className="mb-0.5 font-semibold text-emerald-700">
+                              After:
+                            </div>
+                            <pre className="max-h-28 overflow-auto whitespace-pre-wrap text-slate-800">
                               {JSON.stringify(entry.after, null, 2)}
                             </pre>
                           </div>

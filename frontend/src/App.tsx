@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
-import { CommandView } from "./components/CommandView";
-import { ControlBar } from "./components/ControlBar";
-import { InspectionDrawer } from "./components/InspectionDrawer";
+import { AlertTriangle, Clock } from "lucide-react";
+import { api, formatUtcAndLocal } from "./api";
 import { CasesView } from "./components/CasesView";
+import { CommandView } from "./components/CommandView";
+import { DmaMap } from "./components/DmaMap";
+import { InlineInspector } from "./components/InlineInspector";
 import { ObservabilityView } from "./components/ObservabilityView";
+import { Sidebar, type NavTab } from "./components/Sidebar";
 import type {
   AuditEntry,
   CaseRecord,
@@ -19,11 +21,35 @@ import type {
   ScenarioState,
 } from "./types";
 
+const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
+  queue: {
+    title: "DMA Leak Investigation Queue",
+    subtitle: "Multi-role AI fusion with grounded English & Bangla evidence",
+  },
+  map: {
+    title: "Interactive Dhaka DMA Geo Map",
+    subtitle:
+      "Risk-colored polygons, critical hospitals/clinics/schools & deduplicated citizen report clusters",
+  },
+  cases: {
+    title: "Human-Owned Cases & Immutable Audit Trail",
+    subtitle:
+      "Shift-constrained crew assignment, full lifecycle tracking & JSON/CSV audit exports",
+  },
+  observability: {
+    title: "Live Observability, Quarantine & Load-Test",
+    subtitle:
+      "Component /health, Prometheus /metrics, PII-redacted logs & 3,600-request benchmark",
+  },
+};
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"command" | "cases" | "observability">("command");
+  const [activeTab, setActiveTab] = useState<NavTab>("queue");
   const [operator, setOperator] = useState("coord_rahim");
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+  const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(
+    null
+  );
 
   const [priorities, setPriorities] = useState<PrioritiesResponse | null>(null);
   const [geoDmas, setGeoDmas] = useState<any>(null);
@@ -40,7 +66,7 @@ export default function App() {
   const [quarantine, setQuarantine] = useState<QuarantineRow[]>([]);
   const [loadTest, setLoadTest] = useState<any>(null);
 
-  const [selectedDmaId, setSelectedDmaId] = useState<string | null>(null);
+  const [selectedDmaId, setSelectedDmaId] = useState<string>("DMA-GUL-014");
   const [detail, setDetail] = useState<PriorityDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -104,17 +130,20 @@ export default function App() {
     }
   }, [showToast]);
 
-  const loadDetail = useCallback(async (dmaId: string) => {
-    setDetailLoading(true);
-    try {
-      const d = await api.getPriorityDetail(dmaId);
-      setDetail(d);
-    } catch (err: any) {
-      showToast("err", `Detail failed: ${err?.message ?? err}`);
-    } finally {
-      setDetailLoading(false);
-    }
-  }, [showToast]);
+  const loadDetail = useCallback(
+    async (dmaId: string) => {
+      setDetailLoading(true);
+      try {
+        const d = await api.getPriorityDetail(dmaId);
+        setDetail(d);
+      } catch (err: any) {
+        showToast("err", `Detail failed: ${err?.message ?? err}`);
+      } finally {
+        setDetailLoading(false);
+      }
+    },
+    [showToast]
+  );
 
   useEffect(() => {
     refreshAll();
@@ -125,8 +154,6 @@ export default function App() {
   useEffect(() => {
     if (selectedDmaId) {
       loadDetail(selectedDmaId);
-    } else {
-      setDetail(null);
     }
   }, [selectedDmaId, priorities?.state_version, loadDetail]);
 
@@ -135,8 +162,21 @@ export default function App() {
     try {
       const res = await api.replayScenario(name, operator);
       await refreshAll();
-      if (selectedDmaId) await loadDetail(selectedDmaId);
-      showToast("ok", res.description || `Replayed scenario ${name.toUpperCase()}`);
+      // Auto-focus the hero DMA for the replayed scenario for instant clarity.
+      const focusMap: Record<string, string> = {
+        a: "DMA-JTR-002",
+        b: "DMA-DHN-003",
+        c: "DMA-GUL-014",
+        bc: "DMA-DHN-003",
+        d: "DMA-MDP-007",
+        e: "DMA-GUL-014",
+        reset: "DMA-GUL-014",
+      };
+      const nextFocus = focusMap[name] ?? selectedDmaId;
+      setSelectedDmaId(nextFocus);
+      await loadDetail(nextFocus);
+      if (name === "invalid") setActiveTab("observability");
+      showToast("ok", res.description || `Replayed ${name.toUpperCase()}`);
     } catch (err: any) {
       showToast("err", err?.message ?? String(err));
     } finally {
@@ -150,9 +190,12 @@ export default function App() {
       const next = !(chaos?.model_service_down ?? false);
       await api.setModelServiceDown(next);
       await refreshAll();
+      await loadDetail(selectedDmaId);
       showToast(
         "ok",
-        next ? "Model service disabled → deterministic fallback active" : "Model service restored"
+        next
+          ? "Model service unavailable → deterministic fallback active"
+          : "Model service restored"
       );
     } catch (err: any) {
       showToast("err", err?.message ?? String(err));
@@ -167,11 +210,12 @@ export default function App() {
       const isOff = (chaos?.disabled_roles ?? []).includes(role);
       await api.setRoleDisabled(role, !isOff);
       await refreshAll();
+      await loadDetail(selectedDmaId);
       showToast(
         "ok",
         !isOff
-          ? `Disabled role '${role}' — weights re-normalized`
-          : `Re-enabled role '${role}'`
+          ? `Disabled '${role}' — weights re-normalized`
+          : `Re-enabled '${role}'`
       );
     } catch (err: any) {
       showToast("err", err?.message ?? String(err));
@@ -189,7 +233,7 @@ export default function App() {
       showToast(
         "ok",
         next
-          ? "Simulated DB outage active — serving cached read-only snapshot"
+          ? "DB outage simulated — serving cached read-only snapshot"
           : "Database connectivity restored"
       );
     } catch (err: any) {
@@ -199,7 +243,7 @@ export default function App() {
     }
   };
 
-  const handleOpenCaseFromDrawer = async (
+  const handleOpenCaseFromInspector = async (
     dmaId: string,
     pattern: string,
     nextStep: string,
@@ -212,12 +256,11 @@ export default function App() {
           pattern,
           next_step: nextStep,
           rank_at_open: rank,
-          notes: `Opened from priority rank #${rank} (${pattern})`,
+          notes: `Opened from rank #${rank} (${pattern})`,
         },
         operator
       );
       await refreshAll();
-      setSelectedDmaId(null);
       setActiveTab("cases");
       showToast("ok", `Opened ${created.case_id} for ${dmaId}`);
     } catch (err: any) {
@@ -254,7 +297,11 @@ export default function App() {
     try {
       await api.assignCase(
         caseId,
-        { crew_id: crewId, note: note || undefined, override_reason: overrideReason },
+        {
+          crew_id: crewId,
+          note: note || undefined,
+          override_reason: overrideReason,
+        },
         operator
       );
       await refreshAll();
@@ -299,10 +346,14 @@ export default function App() {
 
   const readOnly = Boolean(priorities?.degraded_read_only || chaos?.db_fail);
   const openCaseCount = cases.filter((c) => c.status !== "closed").length;
+  const degradedDmas = priorities?.degraded_dmas ?? [];
+  const disabledRoles = chaos?.disabled_roles ?? [];
+  const hdr = VIEW_TITLE[activeTab];
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100">
-      <ControlBar
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:flex-row">
+      {/* Left Sidebar (Civic Daylight) */}
+      <Sidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         operator={operator}
@@ -318,67 +369,158 @@ export default function App() {
         openCaseCount={openCaseCount}
       />
 
+      {/* Main Content Area */}
+      <div className="min-w-0 flex-1">
+        {/* Clean Light Workspace Header */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                {hdr.title}
+              </h1>
+              <p className="text-xs text-slate-500">{hdr.subtitle}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] tabular-nums text-slate-700">
+                <Clock className="h-3.5 w-3.5 text-sky-600" />
+                {formatUtcAndLocal(priorities?.as_of)}
+              </span>
+              {scenarioState && scenarioState.applied_scenarios.length > 0 && (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-800">
+                  Active:{" "}
+                  {scenarioState.applied_scenarios
+                    .map((s) => s.toUpperCase())
+                    .join(", ")}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Contextual Resilience Banners (Shown Only When Triggered) */}
+          {(priorities?.degraded_read_only ||
+            priorities?.fallback_active ||
+            degradedDmas.length > 0 ||
+            disabledRoles.length > 0) && (
+            <div className="mx-auto mt-2.5 flex max-w-[1440px] flex-wrap gap-2 text-xs">
+              {priorities?.degraded_read_only && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-rose-900">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                  <strong>DB Read-Only Snapshot:</strong> Serving last-good cached
+                  rankings; write endpoints return HTTP 503.
+                </div>
+              )}
+              {priorities?.fallback_active && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-950">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <strong>Fallback Ranker Active:</strong> Deterministic rules
+                  engaged; confidence capped ≤ 50%, manual review required.
+                </div>
+              )}
+              {degradedDmas.length > 0 && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-950">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <strong>Degraded Telemetry:</strong> Stale/offline pressure
+                  feeds on{" "}
+                  <span className="font-mono font-bold">
+                    {degradedDmas.join(", ")}
+                  </span>{" "}
+                  — last readings preserved, confidence capped.
+                </div>
+              )}
+              {disabledRoles.length > 0 && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-1.5 text-purple-950">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-purple-600" />
+                  <strong>Intelligence Role Gap:</strong>{" "}
+                  <span className="font-mono font-bold">
+                    {disabledRoles.join(", ")}
+                  </span>{" "}
+                  disabled — weights re-normalized across active roles.
+                </div>
+              )}
+            </div>
+          )}
+        </header>
+
+        {/* Active View Content */}
+        <main className="mx-auto max-w-[1440px] p-5">
+          {activeTab === "queue" && (
+            <CommandView
+              priorities={priorities}
+              crews={crews}
+              clusters={clusters}
+              selectedDmaId={selectedDmaId}
+              onSelectDma={setSelectedDmaId}
+              detail={detail}
+              detailLoading={detailLoading}
+              onOpenCase={handleOpenCaseFromInspector}
+              readOnly={readOnly}
+            />
+          )}
+
+          {activeTab === "map" && (
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+              <div className="xl:col-span-7">
+                <DmaMap
+                  geoDmas={geoDmas}
+                  criticalSites={criticalSites}
+                  clusters={clusters}
+                  selectedDmaId={selectedDmaId}
+                  onSelectDma={setSelectedDmaId}
+                />
+              </div>
+              <div className="xl:col-span-5">
+                <InlineInspector
+                  detail={detail}
+                  loading={detailLoading}
+                  onOpenCase={handleOpenCaseFromInspector}
+                  readOnly={readOnly}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeTab === "cases" && (
+            <CasesView
+              cases={cases}
+              crews={crews}
+              audit={audit}
+              priorities={priorities?.items ?? []}
+              readOnly={readOnly}
+              onCreateCase={handleCreateCase}
+              onAssign={handleAssign}
+              onTransition={handleTransition}
+            />
+          )}
+
+          {activeTab === "observability" && (
+            <ObservabilityView
+              health={health}
+              summary={obsSummary}
+              logs={obsLogs}
+              quarantine={quarantine}
+              loadTest={loadTest}
+              readOnly={readOnly}
+              onUploadCsv={handleUploadCsv}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Clean Auto-Dismiss Toast */}
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 max-w-md">
           <div
-            className={`rounded-lg border px-4 py-2.5 text-xs font-medium shadow-xl ${
+            className={`rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg ${
               toast.kind === "ok"
-                ? "border-emerald-500/50 bg-slate-900 text-emerald-200"
-                : "border-rose-500/60 bg-rose-950 text-rose-100"
+                ? "border-emerald-200 bg-white text-emerald-800"
+                : "border-rose-300 bg-rose-50 text-rose-900"
             }`}
           >
             {toast.msg}
           </div>
         </div>
       )}
-
-      <main className="mx-auto max-w-[1680px] p-4">
-        {activeTab === "command" && (
-          <CommandView
-            priorities={priorities}
-            crews={crews}
-            geoDmas={geoDmas}
-            criticalSites={criticalSites}
-            clusters={clusters}
-            selectedDmaId={selectedDmaId}
-            onSelectDma={setSelectedDmaId}
-            openCaseCount={openCaseCount}
-          />
-        )}
-
-        {activeTab === "cases" && (
-          <CasesView
-            cases={cases}
-            crews={crews}
-            audit={audit}
-            priorities={priorities?.items ?? []}
-            readOnly={readOnly}
-            onCreateCase={handleCreateCase}
-            onAssign={handleAssign}
-            onTransition={handleTransition}
-          />
-        )}
-
-        {activeTab === "observability" && (
-          <ObservabilityView
-            health={health}
-            summary={obsSummary}
-            logs={obsLogs}
-            quarantine={quarantine}
-            loadTest={loadTest}
-            readOnly={readOnly}
-            onUploadCsv={handleUploadCsv}
-          />
-        )}
-      </main>
-
-      <InspectionDrawer
-        detail={detail}
-        loading={detailLoading}
-        onClose={() => setSelectedDmaId(null)}
-        onOpenCase={handleOpenCaseFromDrawer}
-        readOnly={readOnly}
-      />
     </div>
   );
 }

@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #0b1120;
-    color: #f1f5f9;
+    background-color: #f8fafc;
+    color: #0f172a;
     overflow-x: hidden;
   }
 }
@@ -20,46 +20,32 @@
   line-height: 1.75;
 }
 
-/* Offline-safe subtle coordinate grid background behind Leaflet tiles */
+/* Offline-safe light hydro-grid behind Leaflet Positron tiles */
 .leaflet-container {
-  background-color: #0b1220;
+  background-color: #eef6fb;
   background-image:
-    linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+    linear-gradient(to right, rgba(14, 116, 144, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 116, 144, 0.08) 1px, transparent 1px);
   background-size: 28px 28px;
   font-family: "Inter", system-ui, sans-serif;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0f172a;
-  color: #e2e8f0;
-  border: 1px solid #334155;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
   border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
 }
 
 .leaflet-tooltip {
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #475569;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 6px 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-}
-
-@keyframes slideInRight {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-.animate-drawer-in {
-  animation: slideInRight 0.18s ease-out forwards;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
 }
 
 ::-webkit-scrollbar {
@@ -67,12 +53,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #94a3b8;
 }
