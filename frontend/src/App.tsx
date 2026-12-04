@@ -43,6 +43,37 @@ const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
   },
 };
 
+const LiveClockPill: React.FC = () => {
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const formatted = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(now);
+
+  return (
+    <span
+      title="Real-time Bangladesh Standard Time (Asia/Dhaka, UTC+6)"
+      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1 font-mono text-[11px] font-medium tabular-nums text-emerald-900"
+    >
+      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+      <span>{formatted} BST</span>
+    </span>
+  );
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("queue");
   const [operator, setOperator] = useState("coord_rahim");
@@ -386,8 +417,13 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] tabular-nums text-slate-700">
+              <LiveClockPill />
+              <span
+                title="Dataset simulated operational clock (as_of) used for SLA, shift windows & Scenario C lag"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] tabular-nums text-slate-700"
+              >
                 <Clock className="h-3.5 w-3.5 text-sky-600" />
+                <span className="font-semibold text-slate-500">Sim:</span>
                 {formatUtcAndLocal(priorities?.as_of)}
               </span>
               {scenarioState && scenarioState.applied_scenarios.length > 0 && (
