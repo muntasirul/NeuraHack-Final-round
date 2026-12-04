@@ -30,7 +30,7 @@ from app.cases.service import (
     list_cases,
     transition_case,
 )
-from app.config import MODEL_VERSION, POLICY_VERSION, ROOT_DIR
+from app.config import MAPTILER_API_KEY, MODEL_VERSION, POLICY_VERSION, ROOT_DIR
 from app.db import bump_state_version, get_as_of
 from app.history.backfill import diurnal_profile
 from app.ingest import quarantine
@@ -205,6 +205,10 @@ def api_get_geo_dmas(request: Request) -> dict[str, Any]:
         "type": "FeatureCollection",
         "as_of": ranked["as_of"],
         "degraded_read_only": False,
+        "map_config": {
+            "provider": "maptiler" if MAPTILER_API_KEY else "osm_esri",
+            "maptiler_api_key": MAPTILER_API_KEY or None,
+        },
         "features": features,
     }
 

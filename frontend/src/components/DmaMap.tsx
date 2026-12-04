@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { CriticalSite, ReportCluster } from "../types";
@@ -9,6 +9,47 @@ interface Props {
   clusters: ReportCluster[];
   selectedDmaId: string | null;
   onSelectDma: (dmaId: string) => void;
+}
+
+type BasemapStyle = "streets" | "light" | "satellite";
+
+function buildTileLayer(style: BasemapStyle, maptilerKey: string): L.TileLayer {
+  if (maptilerKey) {
+    const mapId =
+      style === "satellite"
+        ? "hybrid"
+        : style === "light"
+        ? "dataviz-light"
+        : "streets-v2";
+    const ext = style === "satellite" ? "jpg" : "png";
+    return L.tileLayer(
+      `https://api.maptiler.com/maps/${mapId}/{z}/{x}/{y}@2x.${ext}?key=${encodeURIComponent(
+        maptilerKey
+      )}`,
+      {
+        maxZoom: 19,
+        tileSize: 512,
+        zoomOffset: -1,
+      }
+    );
+  }
+
+  // Verified zero-key Dhaka basemaps (no CartoDB API key watermark).
+  if (style === "satellite") {
+    return L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19 }
+    );
+  }
+  if (style === "light") {
+    return L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 16 }
+    );
+  }
+  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+  });
 }
 
 function getPolygonColor(props: any): { fill: string; stroke: string } {
@@ -37,8 +78,14 @@ export const DmaMap: React.FC<Props> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const fittedRef = useRef(false);
+
+  const [basemap, setBasemap] = useState<BasemapStyle>("streets");
+  const envKey = (import.meta as any).env?.VITE_MAPTILER_KEY ?? "";
+  const maptilerKey: string =
+    (geoDmas?.map_config?.maptiler_api_key || envKey || "").trim();
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -49,24 +96,27 @@ export const DmaMap: React.FC<Props> = ({
       attributionControl: false,
     });
 
-    // Crisp light CartoDB Positron basemap with light hydro-grid fallback when offline.
-    L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      {
-        maxZoom: 18,
-        subdomains: "abcd",
-      }
-    ).addTo(map);
-
+    tileLayerRef.current = buildTileLayer(basemap, maptilerKey).addTo(map);
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
     return () => {
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    tileLayerRef.current = buildTileLayer(basemap, maptilerKey).addTo(map);
+    tileLayerRef.current.bringToBack();
+  }, [basemap, maptilerKey]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -195,9 +245,30 @@ export const DmaMap: React.FC<Props> = ({
   return (
     <div className="relative flex h-[620px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs">
-        <span className="font-bold text-slate-900">
-          Interactive Dhaka DMA Geo Map
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-slate-900">
+            Interactive Dhaka DMA Geo Map
+          </span>
+          <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
+            {(["streets", "light", "satellite"] as BasemapStyle[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setBasemap(s)}
+                className={`rounded px-2 py-0.5 font-medium capitalize transition ${
+                  basemap === s
+                    ? "bg-sky-600 text-white"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+            {maptilerKey ? "MapTiler" : "OSM / Esri"}
+          </span>
+        </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm bg-red-500" /> High Risk

@@ -12,6 +12,7 @@ services:
       DEFAULT_AS_OF: "2025-12-01T18:00:00Z"
       POLICY_VERSION: "fusion-policy-1.0.0"
       MODEL_VERSION: "roles-1.0.0"
+      MAPTILER_API_KEY: "${MAPTILER_API_KEY:-}"
     volumes:
       - ./data:/app/data
       - ./Data_Pack:/app/Data_Pack:ro
