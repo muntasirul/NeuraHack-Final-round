@@ -210,32 +210,46 @@ export const DmaMap: React.FC<Props> = ({
       bounds.extend([s.lat, s.lon]);
     }
 
-    const intentStyle = (intents: string[]): { stroke: string; fill: string; label: string } => {
+    const intentStyle = (
+      intents: string[]
+    ): { stroke: string; fill: string; code: string; label: string } => {
       if (intents.includes("leak_burst")) {
-        return { stroke: "#be123c", fill: "#fb7185", label: "Pipe Leak / Burst" };
+        return { stroke: "#9f1239", fill: "#e11d48", code: "L", label: "Pipe Leak / Burst" };
       }
       if (intents.includes("no_water")) {
-        return { stroke: "#b45309", fill: "#fbbf24", label: "No Water" };
+        return { stroke: "#92400e", fill: "#f59e0b", code: "N", label: "No Water" };
       }
       if (intents.includes("low_pressure")) {
-        return { stroke: "#0369a1", fill: "#38bdf8", label: "Low Pressure" };
+        return { stroke: "#075985", fill: "#0284c7", code: "P", label: "Low Pressure" };
       }
       if (intents.includes("waterlogging")) {
-        return { stroke: "#4338ca", fill: "#818cf8", label: "Waterlogging" };
+        return { stroke: "#3730a3", fill: "#4f46e5", code: "W", label: "Waterlogging" };
       }
-      return { stroke: "#ca8a04", fill: "#fde047", label: "General Report" };
+      return { stroke: "#a16207", fill: "#eab308", code: "R", label: "General Report" };
     };
 
     for (const cl of clusters) {
       if (cl.lat == null || cl.lon == null) continue;
-      const radius = Math.min(20, 8 + cl.raw_count * 1.5);
       const st = intentStyle(cl.intents ?? []);
-      const marker = L.circleMarker([cl.lat, cl.lon], {
-        radius,
+      // Draw soft halo circle + crisp elevated issue pin so issues stand out above DMA labels.
+      L.circleMarker([cl.lat, cl.lon], {
+        radius: Math.min(20, 10 + cl.raw_count * 1.5),
         color: st.stroke,
-        weight: 2.5,
+        weight: 1.5,
         fillColor: st.fill,
-        fillOpacity: 0.85,
+        fillOpacity: 0.25,
+      }).addTo(group);
+
+      const issueIcon = L.divIcon({
+        className: "issue-cluster-pin",
+        html: `<div style="background:${st.fill};color:#ffffff;width:22px;height:22px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;font-family:monospace;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(15,23,42,0.38)">${st.code}</div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+
+      const marker = L.marker([cl.lat, cl.lon], {
+        icon: issueIcon,
+        zIndexOffset: 500,
       });
       marker.bindTooltip(
         `<div style="font-size:11px;line-height:1.35;color:#0f172a">
