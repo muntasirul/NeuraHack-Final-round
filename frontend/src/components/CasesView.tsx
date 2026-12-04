@@ -355,7 +355,7 @@ export const CasesView: React.FC<Props> = ({
                               <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5">
                                 <div className="mb-1 text-[10px] font-semibold text-amber-900">
                                   Crew {selectedCrewId} is{" "}
-                                  {chosenCrew?.status.replace("_", " ")} / at
+                                  {(chosenCrew?.status ?? "unavailable").replace("_", " ")} / at
                                   capacity. Provide a reason for manual override:
                                 </div>
                                 <input

@@ -190,7 +190,9 @@ export const CommandView: React.FC<Props> = ({
                       : "bg-slate-200 text-slate-600"
                   }`}
                 >
-                  {c.available_now ? "Available" : c.status.replace("_", " ")}
+                  {c.available_now
+                    ? "Available"
+                    : (c.status ?? "unknown").replace("_", " ")}
                 </span>
               </div>
               <div className="mt-0.5 truncate text-[11px] text-slate-600">

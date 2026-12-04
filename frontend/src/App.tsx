@@ -157,7 +157,9 @@ export default function App() {
       setPriorities(pRes);
       if (!gRes.degraded_read_only) setGeoDmas(gRes);
       if (!sRes.degraded_read_only) setCriticalSites(sRes.sites);
-      setCrews(crRes.crews);
+      setCrews((prev) =>
+        !crRes.degraded_read_only || prev.length === 0 ? crRes.crews : prev
+      );
       if (!clRes.degraded_read_only) setClusters(clRes.clusters);
       if (!csRes.degraded_read_only) setCases(csRes.cases);
       if (!auRes.degraded_read_only) setAudit(auRes.entries);

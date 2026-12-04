@@ -238,10 +238,24 @@ def api_get_crews(request: Request) -> dict[str, Any]:
     rt = _rt(request)
     if rt.db_fail:
         snap = rt.get_priorities()
+        snap_crews = [
+            {
+                "crew_id": c.get("crew_id", "UNKNOWN"),
+                "crew_name": c.get("crew_name", c.get("crew_id", "Crew")),
+                "crew_type": c.get("crew_type", "field"),
+                "status": c.get("status", "available"),
+                "available_now": bool(c.get("available_now", True)),
+                "remaining_capacity": int(c.get("remaining_capacity", 0)),
+                "max_jobs_per_shift": int(
+                    c.get("max_jobs_per_shift", c.get("remaining_capacity", 2))
+                ),
+            }
+            for c in snap.get("available_crews", [])
+        ]
         return {
             "as_of": snap.get("as_of"),
             "degraded_read_only": True,
-            "crews": snap.get("available_crews", []),
+            "crews": snap_crews,
         }
 
     with rt.lock:
