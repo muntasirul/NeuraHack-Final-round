@@ -287,8 +287,13 @@ def run_temporal(
             logit = 14.5 * score - 4.45
             leak_probability = round(clip01(1.0 / (1.0 + math.exp(-logit))), 4)
 
-        # Confidence adjustments.
-        confidence = 0.85
+        # Evidence-backed confidence calibration (preserves penalties for short baseline / estimated readings).
+        confidence = 0.88
+        if baseline_days >= 28:
+            confidence += 0.04
+        if cusum_alarm and iso_score >= 0.70 and not billing_artifact:
+            confidence += 0.04
+        confidence = min(0.96, confidence)
         flags: list[str] = []
         if baseline_days < 14:
             confidence *= 0.80

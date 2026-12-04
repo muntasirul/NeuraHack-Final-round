@@ -632,13 +632,13 @@ def run_citizen_nlp(
             )
             decayed_effective = decay_sum * (effective_count / unique_cluster_count)
             score = clip01((decayed_effective / 5.0) * mean_geo_conf)
-            confidence = clip01(0.45 + 0.45 * mean_geo_conf)
+            confidence = clip01(0.55 + 0.40 * mean_geo_conf)
         else:
             effective_count = 0.0
             mean_geo_conf = 0.0
             decayed_effective = 0.0
             score = 0.0
-            confidence = 0.70
+            confidence = 0.84
 
         viral_amplification = bool(
             social_share > 0.70 and raw_count > unique_cluster_count and raw_count >= 3

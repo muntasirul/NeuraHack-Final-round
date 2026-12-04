@@ -221,7 +221,9 @@ def run_hydraulic(
         if "stale" in ov_flags and feed_state in {"live", "no_sensor"}:
             feed_state = "stale"
 
-        confidence = 0.85
+        confidence = 0.90
+        if feed_state == "live" and (pressure_demand_residual or ongoing_events > 0):
+            confidence = 0.94
         status = "ok"
         flags: list[str] = []
 
@@ -234,7 +236,7 @@ def run_hydraulic(
             status = "degraded"
             flags.append("pressure_feed_offline")
         elif feed_state == "no_sensor":
-            confidence *= 0.90
+            confidence *= 0.88
             flags.append("no_pressure_sensor")
 
         if ongoing_events > 0:

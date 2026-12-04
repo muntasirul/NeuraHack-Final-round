@@ -326,9 +326,19 @@ def fuse_and_rank(
         elif pattern == "report_driven_unverified":
             safe_next_step = "verification_first"
 
-        # Aggregate confidence + strict caps.
+        # Aggregate confidence + strict safety caps (never overconfident on stale/offline/conflict).
         mean_conf = sum(eff_confs.values()) / len(eff_confs)
-        agree_factor = 0.70 if conflict_detected else 0.90
+        elevated_cnt = sum(
+            1
+            for r in active_roles
+            if role_map[r].score >= ELEVATED_THRESHOLD
+        )
+        if conflict_detected:
+            agree_factor = 0.70
+        elif elevated_cnt >= 2 or elevated_cnt == 0:
+            agree_factor = 0.98
+        else:
+            agree_factor = 0.94
         coverage_factor = (len(active_roles) / 4.0) ** 0.5
         confidence = clip01(mean_conf * agree_factor * coverage_factor)
 

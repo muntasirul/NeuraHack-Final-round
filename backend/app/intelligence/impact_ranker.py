@@ -245,7 +245,7 @@ def run_impact_ranker(
                 loss_mid, best_site_score, pop_norm, sla_pressure, wo_age_norm
             )
 
-        confidence = 0.85 if model_used == "HistGradientBoostingRegressor" else 0.72
+        confidence = 0.92 if model_used == "HistGradientBoostingRegressor" else 0.75
         flags: list[str] = []
         if nearest_site and nearest_site["distance_m"] <= 500:
             flags.append("critical_site_within_500m")
