@@ -389,7 +389,7 @@ def evaluate_synthetic_stress(
                 item = by_dma[d]
                 pred_leak = item["pattern"] in _LEAK_PATTERNS
                 is_leak = kind in {"major_leak", "moderate_leak", "borderline_leak"}
-                prob_leak = float(t_out[d].score)
+                prob_leak = float(t_out[d].features.get("leak_probability", t_out[d].score))
                 probs_and_labels.append((prob_leak, 1 if is_leak else 0))
 
                 if is_leak and pred_leak:
@@ -539,9 +539,9 @@ def write_report(results: dict[str, Any]) -> None:
         f"| 3 Roles without Temporal | {ab['no_temporal_3_roles']:.4f} | Hydraulic + Citizen + Impact only (degraded mode) |",
         f"| Deterministic Fallback Ranker | {ab['deterministic_fallback']:.4f} | Safe rule-based backup when model service is down |",
         "",
-        "### Calibration Table (All 5 Score Bins)",
+        "### Calibration Table (Platt-Calibrated `leak_probability` vs Empirical Leak Rate)",
         "",
-        "| Score Bin | Count | Mean Predicted Score | Empirical Leak Rate |",
+        "| Probability Bin | Count | Mean Calibrated Prob | Empirical Leak Rate |",
         "|---|---:|---:|---:|",
     ]
     for b in stress["calibration_bins"]:

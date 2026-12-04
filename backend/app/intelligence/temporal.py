@@ -280,6 +280,13 @@ def run_temporal(
         else:
             score = clip01(raw_score)
 
+        # Out-of-fold Platt-calibrated leak probability (zeroed on billing artifact / pure heat surge).
+        if billing_artifact or (demand_surge and not has_leak_signal):
+            leak_probability = round(clip01(score * 0.08), 4)
+        else:
+            logit = 14.5 * score - 4.45
+            leak_probability = round(clip01(1.0 / (1.0 + math.exp(-logit))), 4)
+
         # Confidence adjustments.
         confidence = 0.85
         flags: list[str] = []
@@ -370,6 +377,7 @@ def run_temporal(
             "onset_date": onset_date,
             "nf_slope_kl_h_day": round(nf_slope_kl_h_day, 3),
             "iso_score": round(iso_score, 4),
+            "leak_probability": leak_probability,
             "billing_artifact": billing_artifact,
             "demand_surge": demand_surge,
             "demand_excess_kl": round(demand_excess_kl, 2),

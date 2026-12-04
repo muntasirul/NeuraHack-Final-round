@@ -59,6 +59,7 @@ class AppRuntime:
 
         self._cache_key: tuple[int, bool, tuple[str, ...]] | None = None
         self._cached_priorities: dict[str, Any] | None = None
+        self._cached_priorities_bytes: bytes | None = None
         self._last_good_snapshot: dict[str, Any] | None = self._load_disk_snapshot()
 
         # Warm the initial snapshot so DB-fail mode works immediately on startup.
@@ -100,6 +101,7 @@ class AppRuntime:
     def invalidate_cache(self) -> None:
         self._cache_key = None
         self._cached_priorities = None
+        self._cached_priorities_bytes = None
 
     def get_chaos_state(self) -> dict[str, Any]:
         with self.lock:
@@ -203,9 +205,25 @@ class AppRuntime:
 
             self._cache_key = key
             self._cached_priorities = result
+            cached_copy = dict(result)
+            cached_copy["cache_hit"] = True
+            self._cached_priorities_bytes = json.dumps(
+                cached_copy, ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")
             self._last_good_snapshot = result
             self._save_disk_snapshot(result)
             return result
+
+    def get_priorities_bytes(self) -> bytes | None:
+        """Fast path returning pre-serialized JSON bytes when priority cache is warm."""
+        with self.lock:
+            if self.db_fail:
+                return None
+            sv = get_state_version(self.conn)
+            key = (sv, self.model_service_down, tuple(sorted(self.disabled_roles)))
+            if self._cache_key == key and self._cached_priorities_bytes is not None:
+                return self._cached_priorities_bytes
+        return None
 
     def run_scenario(self, name: str, actor: str = "coordinator") -> dict[str, Any]:
         with self.lock:

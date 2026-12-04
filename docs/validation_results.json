@@ -122,8 +122,8 @@
     "recall": 0.9111,
     "f1": 0.9535,
     "pr_auc": 0.9999,
-    "brier_score": 0.0483,
-    "ece": 0.1154,
+    "brier_score": 0.0116,
+    "ece": 0.0445,
     "ndcg_at_3": 0.9965,
     "ablation_ndcg_at_3": {
       "full_4_role_fusion": 0.9965,
@@ -136,32 +136,32 @@
     "calibration_bins": [
       {
         "bin": "[0.0, 0.2]",
-        "count": 136,
-        "mean_predicted_prob": 0.057,
+        "count": 137,
+        "mean_predicted_prob": 0.026,
         "empirical_leak_rate": 0.0
       },
       {
         "bin": "[0.2, 0.4]",
-        "count": 22,
-        "mean_predicted_prob": 0.274,
-        "empirical_leak_rate": 0.364
+        "count": 12,
+        "mean_predicted_prob": 0.261,
+        "empirical_leak_rate": 0.0
       },
       {
         "bin": "[0.4, 0.6]",
-        "count": 18,
-        "mean_predicted_prob": 0.512,
-        "empirical_leak_rate": 1.0
+        "count": 5,
+        "mean_predicted_prob": 0.489,
+        "empirical_leak_rate": 0.8
       },
       {
         "bin": "[0.6, 0.8]",
-        "count": 23,
-        "mean_predicted_prob": 0.721,
+        "count": 4,
+        "mean_predicted_prob": 0.711,
         "empirical_leak_rate": 1.0
       },
       {
         "bin": "[0.8, 1.0]",
-        "count": 41,
-        "mean_predicted_prob": 0.933,
+        "count": 82,
+        "mean_predicted_prob": 0.985,
         "empirical_leak_rate": 1.0
       }
     ]

@@ -62,9 +62,12 @@ def _actor(x_operator: str | None) -> str:
 
 
 @router.get("/priorities")
-def api_get_priorities(request: Request) -> dict[str, Any]:
+def api_get_priorities(request: Request) -> Any:
     rt = _rt(request)
     try:
+        fast_bytes = rt.get_priorities_bytes()
+        if fast_bytes is not None:
+            return Response(content=fast_bytes, media_type="application/json")
         return rt.get_priorities()
     except DatabaseUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

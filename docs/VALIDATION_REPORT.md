@@ -37,8 +37,8 @@ Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days 
 | Physical Leak F1 | **0.9535** |
 | Precision-Recall AUC (`PR-AUC`) | **0.9999** |
 | Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **0.9965** |
-| Probability Calibration (`Brier Score`) | **0.0483** |
-| Expected Calibration Error (`ECE`) | **0.1154** |
+| Probability Calibration (`Brier Score`) | **0.0116** |
+| Expected Calibration Error (`ECE`) | **0.0445** |
 | Billing Artifact Accuracy (incl. unflagged spikes) | **1.0000** |
 | Heat Demand Surge Specificity | **1.0000** |
 
@@ -51,15 +51,15 @@ Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days 
 | 3 Roles without Temporal | 0.9230 | Hydraulic + Citizen + Impact only (degraded mode) |
 | Deterministic Fallback Ranker | 0.9571 | Safe rule-based backup when model service is down |
 
-### Calibration Table (All 5 Score Bins)
+### Calibration Table (Platt-Calibrated `leak_probability` vs Empirical Leak Rate)
 
-| Score Bin | Count | Mean Predicted Score | Empirical Leak Rate |
+| Probability Bin | Count | Mean Calibrated Prob | Empirical Leak Rate |
 |---|---:|---:|---:|
-| `[0.0, 0.2]` | 136 | 0.057 | 0.000 |
-| `[0.2, 0.4]` | 22 | 0.274 | 0.364 |
-| `[0.4, 0.6]` | 18 | 0.512 | 1.000 |
-| `[0.6, 0.8]` | 23 | 0.721 | 1.000 |
-| `[0.8, 1.0]` | 41 | 0.933 | 1.000 |
+| `[0.0, 0.2]` | 137 | 0.026 | 0.000 |
+| `[0.2, 0.4]` | 12 | 0.261 | 0.000 |
+| `[0.4, 0.6]` | 5 | 0.489 | 0.800 |
+| `[0.6, 0.8]` | 4 | 0.711 | 1.000 |
+| `[0.8, 1.0]` | 82 | 0.985 | 1.000 |
 
 ## 4. Honest Limitations
 - The starter pack contains only 8 tagged metric rows across 4 DMAs; bulk P/R/F1, PR-AUC, ECE, and ablation metrics therefore rely on a documented seeded synthetic stress generator.
