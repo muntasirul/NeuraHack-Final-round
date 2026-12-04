@@ -2,9 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html,
+  body {
+    background-color: #0b1120;
+    color: #f1f5f9;
+    overflow-x: hidden;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-bengali {
+  font-family: "Noto Sans Bengali", "Inter", system-ui, sans-serif;
+  line-height: 1.75;
+}
+
+/* Offline-safe subtle coordinate grid background behind Leaflet tiles */
 .leaflet-container {
-  background: #0b1220;
-  font-family: Inter, system-ui, sans-serif;
+  background-color: #0b1220;
+  background-image:
+    linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+  background-size: 28px 28px;
+  font-family: "Inter", system-ui, sans-serif;
 }
 
 .leaflet-popup-content-wrapper,
@@ -12,13 +35,31 @@
   background: #0f172a;
   color: #e2e8f0;
   border: 1px solid #334155;
+  border-radius: 10px;
 }
 
 .leaflet-tooltip {
   background: #0f172a;
-  color: #f1f5f9;
+  color: #f8fafc;
   border: 1px solid #475569;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  border-radius: 8px;
+  padding: 6px 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-drawer-in {
+  animation: slideInRight 0.18s ease-out forwards;
 }
 
 ::-webkit-scrollbar {
@@ -26,9 +67,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #0b1120;
 }
 ::-webkit-scrollbar-thumb {
   background: #334155;
-  border-radius: 3px;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }

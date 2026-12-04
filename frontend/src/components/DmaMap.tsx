@@ -184,8 +184,8 @@ export const DmaMap: React.FC<Props> = ({
   }, [geoDmas, criticalSites, clusters, selectedDmaId, onSelectDma]);
 
   return (
-    <div className="relative flex h-[540px] flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-2 text-xs">
+    <div className="relative flex h-[590px] flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#111827]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3.5 py-2.5 text-xs">
         <span className="font-semibold text-slate-200">
           Interactive DMA Geo Map
         </span>

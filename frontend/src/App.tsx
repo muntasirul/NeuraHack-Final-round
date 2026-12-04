@@ -301,7 +301,7 @@ export default function App() {
   const openCaseCount = cases.filter((c) => c.status !== "closed").length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-[#0B1120] text-slate-100">
       <ControlBar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -342,6 +342,7 @@ export default function App() {
             clusters={clusters}
             selectedDmaId={selectedDmaId}
             onSelectDma={setSelectedDmaId}
+            openCaseCount={openCaseCount}
           />
         )}
 
