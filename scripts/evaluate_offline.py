@@ -323,11 +323,11 @@ def evaluate_synthetic_stress(
                         (f"PE-S-{slate_idx}-{idx_d}", d, f"SNS-{d}"),
                     )
                 elif kind == "borderline_leak":
-                    # Subtle early-onset leak (7%-13% uplift) to stress middle calibration bins.
-                    uplift = rng.uniform(0.07, 0.13)
+                    # Subtle early-onset leak (6%-12% uplift, partial-day 10-15h flow) overlapping normal noise.
+                    uplift = rng.uniform(0.06, 0.12)
                     nf = round(nf0 * (1.0 + uplift), 1)
                     m = round(m0 * rng.uniform(0.99, 1.02), 1)
-                    inflow = round(m + al0 + (nf - nf0) * 14.0, 1)
+                    inflow = round(m + al0 + (nf - nf0) * rng.uniform(10.0, 15.0), 1)
                     rel = 1.0
                 elif kind == "billing":
                     m = round(m0 * rng.uniform(1.25, 1.50), 1)
@@ -342,11 +342,11 @@ def evaluate_synthetic_stress(
                     nf = round(nf0 * rng.uniform(0.99, 1.015), 1)
                     rel = 0.0
                 elif kind == "noisy_normal":
-                    # High-jitter non-leak day (+4% to +9% noise) testing false-positive calibration.
-                    uplift = rng.uniform(0.04, 0.09)
+                    # High-jitter non-leak day (+4% to +9.5% NF noise + realistic ±40% apparent-loss meter drift).
+                    uplift = rng.uniform(0.04, 0.095)
                     nf = round(nf0 * (1.0 + uplift), 1)
                     m = round(m0 * rng.uniform(0.98, 1.02), 1)
-                    inflow = round(m + al0 * rng.uniform(1.05, 1.30), 1)
+                    inflow = round(m + al0 * rng.uniform(1.05, 1.45), 1)
                     rel = 0.0
                 else:
                     m = round(m0 * rng.uniform(0.98, 1.02), 1)
@@ -518,12 +518,12 @@ def write_report(results: dict[str, Any]) -> None:
         "",
         f"## 3. Realistic Synthetic Stress Benchmark ({stress['total_dma_days']} DMA-Days, {stress['slates']} Slates)",
         "",
-        "Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days (+4%–9% jitter), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.",
+        "Includes subtle early-onset leaks (6%–12% uplift, partial-day 10–15h duration), noisy normal days (+4%–9.5% NF jitter with meter-timing apparent-loss drift), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.",
         "",
         "| Metric | Value |",
         "|---|---:|",
         f"| Physical Leak Precision | **{stress['precision']:.4f}** (TP={stress['tp']}, FP={stress['fp']}) |",
-        f"| Physical Leak Recall (incl. subtle 7–13% leaks) | **{stress['recall']:.4f}** (FN={stress['fn']}, TN={stress['tn']}) |",
+        f"| Physical Leak Recall (incl. subtle 6–12% leaks) | **{stress['recall']:.4f}** (FN={stress['fn']}, TN={stress['tn']}) |",
         f"| Physical Leak F1 | **{stress['f1']:.4f}** |",
         f"| Precision-Recall AUC (`PR-AUC`) | **{stress['pr_auc']:.4f}** |",
         f"| Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **{stress['ndcg_at_3']:.4f}** |",

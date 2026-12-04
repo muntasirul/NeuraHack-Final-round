@@ -28,17 +28,17 @@ Imputation rule for partial holdout records: carried forward each DMA's latest `
 
 ## 3. Realistic Synthetic Stress Benchmark (240 DMA-Days, 30 Slates)
 
-Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days (+4%–9% jitter), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.
+Includes subtle early-onset leaks (6%–12% uplift, partial-day 10–15h duration), noisy normal days (+4%–9.5% NF jitter with meter-timing apparent-loss drift), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.
 
 | Metric | Value |
 |---|---:|
-| Physical Leak Precision | **1.0000** (TP=90, FP=0) |
-| Physical Leak Recall (incl. subtle 7–13% leaks) | **1.0000** (FN=0, TN=150) |
-| Physical Leak F1 | **1.0000** |
-| Precision-Recall AUC (`PR-AUC`) | **1.0000** |
-| Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **0.9965** |
-| Probability Calibration (`Brier Score`) | **0.0058** |
-| Expected Calibration Error (`ECE`) | **0.0304** |
+| Physical Leak Precision | **0.9775** (TP=87, FP=2) |
+| Physical Leak Recall (incl. subtle 6–12% leaks) | **0.9667** (FN=3, TN=148) |
+| Physical Leak F1 | **0.9721** |
+| Precision-Recall AUC (`PR-AUC`) | **0.9982** |
+| Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **0.9895** |
+| Probability Calibration (`Brier Score`) | **0.0162** |
+| Expected Calibration Error (`ECE`) | **0.0361** |
 | Billing Artifact Accuracy (incl. unflagged spikes) | **1.0000** |
 | Heat Demand Surge Specificity | **1.0000** |
 
@@ -46,20 +46,20 @@ Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days 
 
 | Configuration | Mean `NDCG@3` | Notes |
 |---|---:|---|
-| **Full 4-Role Fusion** | **0.9965** | Temporal + Hydraulic + Citizen NLP + Impact Ranker |
-| Temporal Role Only | 0.9991 | Misses corroborating pressure events, WO SLA & critical-site impact |
-| 3 Roles without Temporal | 0.9175 | Hydraulic + Citizen + Impact only (degraded mode) |
-| Deterministic Fallback Ranker | 0.9571 | Safe rule-based backup when model service is down |
+| **Full 4-Role Fusion** | **0.9895** | Temporal + Hydraulic + Citizen NLP + Impact Ranker |
+| Temporal Role Only | 1.0000 | Misses corroborating pressure events, WO SLA & critical-site impact |
+| 3 Roles without Temporal | 0.9157 | Hydraulic + Citizen + Impact only (degraded mode) |
+| Deterministic Fallback Ranker | 0.9385 | Safe rule-based backup when model service is down |
 
 ### Calibration Table (Platt-Calibrated `leak_probability` vs Empirical Leak Rate)
 
 | Probability Bin | Count | Mean Calibrated Prob | Empirical Leak Rate |
 |---|---:|---:|---:|
-| `[0.0, 0.2]` | 143 | 0.024 | 0.000 |
-| `[0.2, 0.4]` | 7 | 0.253 | 0.000 |
-| `[0.4, 0.6]` | 1 | 0.536 | 1.000 |
-| `[0.6, 0.8]` | 3 | 0.680 | 1.000 |
-| `[0.8, 1.0]` | 86 | 0.993 | 1.000 |
+| `[0.0, 0.2]` | 137 | 0.020 | 0.000 |
+| `[0.2, 0.4]` | 11 | 0.268 | 0.091 |
+| `[0.4, 0.6]` | 5 | 0.468 | 0.800 |
+| `[0.6, 0.8]` | 3 | 0.719 | 0.333 |
+| `[0.8, 1.0]` | 84 | 0.986 | 1.000 |
 
 ## 4. Learned Model 5-Fold Cross-Validation Summary
 
