@@ -112,48 +112,56 @@
     }
   ],
   "synthetic_stress": {
-    "total_dma_days": 200,
-    "slates": 25,
-    "tp": 75,
+    "total_dma_days": 240,
+    "slates": 30,
+    "tp": 82,
     "fp": 0,
-    "fn": 0,
-    "tn": 125,
+    "fn": 8,
+    "tn": 150,
     "precision": 1.0,
-    "recall": 1.0,
-    "f1": 1.0,
-    "ndcg_at_3": 0.9906,
-    "brier_score": 0.0057,
+    "recall": 0.9111,
+    "f1": 0.9535,
+    "pr_auc": 0.9999,
+    "brier_score": 0.0483,
+    "ece": 0.1154,
+    "ndcg_at_3": 0.9965,
+    "ablation_ndcg_at_3": {
+      "full_4_role_fusion": 0.9965,
+      "temporal_only": 0.9991,
+      "no_temporal_3_roles": 0.923,
+      "deterministic_fallback": 0.9571
+    },
     "billing_artifact_accuracy": 1.0,
     "heat_surge_specificity": 1.0,
     "calibration_bins": [
       {
         "bin": "[0.0, 0.2]",
-        "count": 125,
-        "mean_predicted_prob": 0.042,
+        "count": 136,
+        "mean_predicted_prob": 0.057,
         "empirical_leak_rate": 0.0
       },
       {
         "bin": "[0.2, 0.4]",
-        "count": 0,
-        "mean_predicted_prob": null,
-        "empirical_leak_rate": null
+        "count": 22,
+        "mean_predicted_prob": 0.274,
+        "empirical_leak_rate": 0.364
       },
       {
         "bin": "[0.4, 0.6]",
-        "count": 0,
-        "mean_predicted_prob": null,
-        "empirical_leak_rate": null
+        "count": 18,
+        "mean_predicted_prob": 0.512,
+        "empirical_leak_rate": 1.0
       },
       {
         "bin": "[0.6, 0.8]",
-        "count": 8,
-        "mean_predicted_prob": 0.752,
+        "count": 23,
+        "mean_predicted_prob": 0.721,
         "empirical_leak_rate": 1.0
       },
       {
         "bin": "[0.8, 1.0]",
-        "count": 67,
-        "mean_predicted_prob": 0.951,
+        "count": 41,
+        "mean_predicted_prob": 0.933,
         "empirical_leak_rate": 1.0
       }
     ]

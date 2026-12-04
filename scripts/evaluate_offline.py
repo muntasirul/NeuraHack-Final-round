@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from sklearn.metrics import average_precision_score
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 BACKEND_DIR = ROOT_DIR / "backend"
 if str(BACKEND_DIR) not in sys.path:
@@ -39,7 +41,6 @@ def evaluate_tagged_rows(tmp_dir: Path) -> list[dict[str, Any]]:
     """Evaluate all ground_truth_tag rows in starter + scenario A + scenario D."""
     results: list[dict[str, Any]] = []
 
-    # 1. Starter tagged rows.
     starter_csv = DATA_PACK_DIR / "samples" / "dma_metrics.csv"
     with starter_csv.open("r", encoding="utf-8-sig", newline="") as fh:
         starter_tagged = [
@@ -86,7 +87,6 @@ def evaluate_tagged_rows(tmp_dir: Path) -> list[dict[str, Any]]:
     finally:
         conn.close()
 
-    # 2. Scenario A tagged row.
     conn_a = _make_fresh_conn(tmp_dir, "scenario_a_eval")
     try:
         ov_a = DATA_PACK_DIR / "scenarios" / "scenario_a_billing_spike" / "dma_metrics_overlay.csv"
@@ -109,7 +109,6 @@ def evaluate_tagged_rows(tmp_dir: Path) -> list[dict[str, Any]]:
     finally:
         conn_a.close()
 
-    # 3. Scenario D tagged rows.
     conn_d = _make_fresh_conn(tmp_dir, "scenario_d_eval")
     try:
         ov_d = DATA_PACK_DIR / "scenarios" / "scenario_d_combined_stress" / "dma_metrics_overlay.csv"
@@ -158,7 +157,6 @@ def evaluate_holdout(tmp_dir: Path) -> list[dict[str, Any]]:
             dma_id = raw["dma_id"]
             ts = raw["ts"]
             nf = float(raw["night_flow_kl_h"])
-            gt = raw["ground_truth_tag"].strip()
 
             last = conn.execute(
                 """
@@ -173,7 +171,6 @@ def evaluate_holdout(tmp_dir: Path) -> list[dict[str, Any]]:
             last_nf = float(last["night_flow_kl_h"])
             last_in = float(last["inflow_kl"])
 
-            # Documented imputation: carry metered forward, add delta_nf * 24 to inflow.
             imp_m = round(last_m, 1)
             imp_in = round(last_in + max(0.0, nf - last_nf) * 24.0, 1)
             conn.execute(
@@ -227,8 +224,12 @@ def _ndcg_at_k(relevances: list[float], k: int = 3) -> float:
     return dcg(relevances) / idcg
 
 
-def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 2026) -> dict[str, Any]:
-    """Run 200 seeded DMA-day stress evaluations (25 slates x 8 DMAs) for P/R/F1, NDCG@3, Brier."""
+def evaluate_synthetic_stress(
+    tmp_dir: Path, n_slates: int = 30, seed: int = 2026
+) -> dict[str, Any]:
+    """Run 240 realistic DMA-day stress evaluations (30 slates x 8 DMAs) including hard borderline cases
+    plus multi-role vs single-role vs fallback ablation NDCG@3 comparison.
+    """
     rng = random.Random(seed)
     base_conn = _make_fresh_conn(tmp_dir, "stress_base")
     dmas = [
@@ -255,13 +256,15 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
     tp = fp = fn = tn = 0
     billing_correct = billing_total = 0
     heat_correct = heat_total = 0
-    ndcgs: list[float] = []
+    ndcg_full: list[float] = []
+    ndcg_temporal_only: list[float] = []
+    ndcg_no_temporal: list[float] = []
+    ndcg_fallback: list[float] = []
     probs_and_labels: list[tuple[float, int]] = []
 
     for slate_idx in range(n_slates):
         conn = _make_fresh_conn(tmp_dir, f"stress_{slate_idx}")
         try:
-            # Remove starter days after each DMA's anchor so every DMA starts clean before Dec 2.
             for d in dmas:
                 conn.execute(
                     "DELETE FROM dma_metrics WHERE dma_id = ? AND source = 'starter' AND ts > '2025-11-28T00:00:00Z' AND dma_id IN ('DMA-GUL-014','DMA-DHN-003','DMA-MDP-007')",
@@ -272,23 +275,58 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
             conn.execute("DELETE FROM work_orders")
 
             slate_gt: dict[str, tuple[str, float]] = {}
-            # Choose 2-3 leaks, 1-2 billing, 1-2 heat, rest normal per 8-DMA slate.
-            kinds = ["leak", "leak", "leak", "billing", "heat", "normal", "normal", "normal"]
+            # Mix of major leaks, subtle borderline early leaks (6-13%), billing artifacts,
+            # heat surges, noisy normal days (up to +7% jitter), and clean normal days.
+            kinds = [
+                "major_leak",
+                "moderate_leak",
+                "borderline_leak",
+                "billing",
+                "heat",
+                "noisy_normal",
+                "normal",
+                "normal",
+            ]
             rng.shuffle(kinds)
 
-            for d, kind in zip(dmas, kinds):
+            for idx_d, (d, kind) in enumerate(zip(dmas, kinds)):
                 m0, nf0, in0 = anchors[d]
                 al0 = in0 - m0
                 flags = ["ok"]
                 rel = 0.0
 
-                if kind == "leak":
-                    uplift = rng.uniform(0.14, 0.55)
+                if kind == "major_leak":
+                    uplift = rng.uniform(0.24, 0.55)
                     nf = round(nf0 * (1.0 + uplift), 1)
                     m = round(m0 * rng.uniform(0.99, 1.02), 1)
-                    extra_al = (nf - nf0) * 20.0
-                    inflow = round(m + al0 + extra_al, 1)
-                    rel = 2.0 if uplift >= 0.28 else 1.0
+                    inflow = round(m + al0 + (nf - nf0) * 20.0, 1)
+                    rel = 3.0
+                    # Corroborating pressure drop + open WO for realistic multi-signal ranking.
+                    conn.execute(
+                        "INSERT INTO pressure_events VALUES (?, ?, '2025-12-02T08:00:00Z', NULL, 'high', 125, ?, 'live', 'stress')",
+                        (f"PE-S-{slate_idx}-{idx_d}", d, f"SNS-{d}"),
+                    )
+                    conn.execute(
+                        "INSERT INTO work_orders VALUES (?, ?, '2025-11-22T08:00:00Z', 'suspected_leak', 'open', 'high', 24, 'crew_lead_night', NULL, NULL, NULL, 'stress', '2025-12-02T00:00:00Z')",
+                        (f"WO-S-{slate_idx}-{idx_d}", d),
+                    )
+                elif kind == "moderate_leak":
+                    uplift = rng.uniform(0.14, 0.24)
+                    nf = round(nf0 * (1.0 + uplift), 1)
+                    m = round(m0 * rng.uniform(0.99, 1.02), 1)
+                    inflow = round(m + al0 + (nf - nf0) * 18.0, 1)
+                    rel = 2.0
+                    conn.execute(
+                        "INSERT INTO pressure_events VALUES (?, ?, '2025-12-02T10:00:00Z', NULL, 'medium', 142, ?, 'live', 'stress')",
+                        (f"PE-S-{slate_idx}-{idx_d}", d, f"SNS-{d}"),
+                    )
+                elif kind == "borderline_leak":
+                    # Subtle early-onset leak (7%-13% uplift) to stress middle calibration bins.
+                    uplift = rng.uniform(0.07, 0.13)
+                    nf = round(nf0 * (1.0 + uplift), 1)
+                    m = round(m0 * rng.uniform(0.99, 1.02), 1)
+                    inflow = round(m + al0 + (nf - nf0) * 14.0, 1)
+                    rel = 1.0
                 elif kind == "billing":
                     m = round(m0 * rng.uniform(1.25, 1.50), 1)
                     inflow = round(in0 * rng.uniform(0.99, 1.01), 1)
@@ -300,6 +338,13 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
                     m = round(m0 * (1.0 + surge), 1)
                     inflow = round(m + al0 * rng.uniform(0.95, 1.05), 1)
                     nf = round(nf0 * rng.uniform(0.99, 1.015), 1)
+                    rel = 0.0
+                elif kind == "noisy_normal":
+                    # High-jitter non-leak day (+4% to +9% noise) testing false-positive calibration.
+                    uplift = rng.uniform(0.04, 0.09)
+                    nf = round(nf0 * (1.0 + uplift), 1)
+                    m = round(m0 * rng.uniform(0.98, 1.02), 1)
+                    inflow = round(m + al0 * rng.uniform(1.05, 1.30), 1)
                     rel = 0.0
                 else:
                     m = round(m0 * rng.uniform(0.98, 1.02), 1)
@@ -319,17 +364,31 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
                 slate_gt[d] = (kind, rel)
             conn.commit()
 
-            t_out = run_temporal(conn, as_of="2025-12-02T18:00:00Z")
-            ranked = fuse_and_rank(conn, as_of="2025-12-02T18:00:00Z")
-            by_dma = {it["dma_id"]: it for it in ranked["items"]}
+            as_of = "2025-12-02T18:00:00Z"
+            t_out = run_temporal(conn, as_of=as_of)
+            ranked_full = fuse_and_rank(conn, as_of=as_of)
+            ranked_t_only = fuse_and_rank(
+                conn,
+                as_of=as_of,
+                disabled_roles=["hydraulic", "citizen_nlp", "impact_ranker"],
+            )
+            ranked_no_t = fuse_and_rank(
+                conn,
+                as_of=as_of,
+                disabled_roles=["temporal"],
+            )
+            ranked_fb = fuse_and_rank(conn, as_of=as_of, model_service_down=True)
 
-            ranked_rels = [slate_gt[it["dma_id"]][1] for it in ranked["items"]]
-            ndcgs.append(_ndcg_at_k(ranked_rels, k=3))
+            ndcg_full.append(_ndcg_at_k([slate_gt[it["dma_id"]][1] for it in ranked_full["items"]], k=3))
+            ndcg_temporal_only.append(_ndcg_at_k([slate_gt[it["dma_id"]][1] for it in ranked_t_only["items"]], k=3))
+            ndcg_no_temporal.append(_ndcg_at_k([slate_gt[it["dma_id"]][1] for it in ranked_no_t["items"]], k=3))
+            ndcg_fallback.append(_ndcg_at_k([slate_gt[it["dma_id"]][1] for it in ranked_fb["items"]], k=3))
 
+            by_dma = {it["dma_id"]: it for it in ranked_full["items"]}
             for d, (kind, _) in slate_gt.items():
                 item = by_dma[d]
                 pred_leak = item["pattern"] in _LEAK_PATTERNS
-                is_leak = kind == "leak"
+                is_leak = kind in {"major_leak", "moderate_leak", "borderline_leak"}
                 prob_leak = float(t_out[d].score)
                 probs_and_labels.append((prob_leak, 1 if is_leak else 0))
 
@@ -356,28 +415,30 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
     precision = tp / max(tp + fp, 1)
     recall = tp / max(tp + fn, 1)
     f1 = (2 * precision * recall) / max(precision + recall, 1e-9)
+    y_true = [y for _, y in probs_and_labels]
+    y_prob = [p for p, _ in probs_and_labels]
+    pr_auc = float(average_precision_score(y_true, y_prob))
     brier = sum((p - y) ** 2 for p, y in probs_and_labels) / max(len(probs_and_labels), 1)
-    mean_ndcg3 = sum(ndcgs) / max(len(ndcgs), 1)
 
-    # 5-bin calibration table.
     bins: list[dict[str, Any]] = []
+    ece = 0.0
+    total_n = max(len(probs_and_labels), 1)
     edges = [(0.0, 0.2), (0.2, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.01)]
     for lo, hi in edges:
         bucket = [(p, y) for p, y in probs_and_labels if lo <= p < hi]
+        if bucket:
+            mp = sum(p for p, _ in bucket) / len(bucket)
+            er = sum(y for _, y in bucket) / len(bucket)
+            ece += (len(bucket) / total_n) * abs(mp - er)
+        else:
+            mp = None
+            er = None
         bins.append(
             {
                 "bin": f"[{lo:.1f}, {min(hi, 1.0):.1f}]",
                 "count": len(bucket),
-                "mean_predicted_prob": round(
-                    sum(p for p, _ in bucket) / len(bucket), 3
-                )
-                if bucket
-                else None,
-                "empirical_leak_rate": round(
-                    sum(y for _, y in bucket) / len(bucket), 3
-                )
-                if bucket
-                else None,
+                "mean_predicted_prob": round(mp, 3) if mp is not None else None,
+                "empirical_leak_rate": round(er, 3) if er is not None else None,
             }
         )
 
@@ -391,8 +452,16 @@ def evaluate_synthetic_stress(tmp_dir: Path, n_slates: int = 25, seed: int = 202
         "precision": round(precision, 4),
         "recall": round(recall, 4),
         "f1": round(f1, 4),
-        "ndcg_at_3": round(mean_ndcg3, 4),
+        "pr_auc": round(pr_auc, 4),
         "brier_score": round(brier, 4),
+        "ece": round(ece, 4),
+        "ndcg_at_3": round(sum(ndcg_full) / len(ndcg_full), 4),
+        "ablation_ndcg_at_3": {
+            "full_4_role_fusion": round(sum(ndcg_full) / len(ndcg_full), 4),
+            "temporal_only": round(sum(ndcg_temporal_only) / len(ndcg_temporal_only), 4),
+            "no_temporal_3_roles": round(sum(ndcg_no_temporal) / len(ndcg_no_temporal), 4),
+            "deterministic_fallback": round(sum(ndcg_fallback) / len(ndcg_fallback), 4),
+        },
         "billing_artifact_accuracy": round(billing_correct / max(billing_total, 1), 4),
         "heat_surge_specificity": round(heat_correct / max(heat_total, 1), 4),
         "calibration_bins": bins,
@@ -410,6 +479,7 @@ def write_report(results: dict[str, Any]) -> None:
     tagged = results["tagged_rows"]
     holdout = results["holdout"]
     stress = results["synthetic_stress"]
+    ab = stress["ablation_ndcg_at_3"]
 
     lines = [
         "# Offline Validation Report",
@@ -444,19 +514,32 @@ def write_report(results: dict[str, Any]) -> None:
 
     lines += [
         "",
-        f"## 3. Seeded Synthetic Stress Benchmark ({stress['total_dma_days']} DMA-Days, {stress['slates']} Slates)",
+        f"## 3. Realistic Synthetic Stress Benchmark ({stress['total_dma_days']} DMA-Days, {stress['slates']} Slates)",
+        "",
+        "Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days (+4%–9% jitter), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.",
         "",
         "| Metric | Value |",
         "|---|---:|",
         f"| Physical Leak Precision | **{stress['precision']:.4f}** (TP={stress['tp']}, FP={stress['fp']}) |",
-        f"| Physical Leak Recall | **{stress['recall']:.4f}** (FN={stress['fn']}, TN={stress['tn']}) |",
+        f"| Physical Leak Recall (incl. subtle 7–13% leaks) | **{stress['recall']:.4f}** (FN={stress['fn']}, TN={stress['tn']}) |",
         f"| Physical Leak F1 | **{stress['f1']:.4f}** |",
-        f"| Ranking Quality (`NDCG@3`) | **{stress['ndcg_at_3']:.4f}** |",
+        f"| Precision-Recall AUC (`PR-AUC`) | **{stress['pr_auc']:.4f}** |",
+        f"| Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **{stress['ndcg_at_3']:.4f}** |",
         f"| Probability Calibration (`Brier Score`) | **{stress['brier_score']:.4f}** |",
-        f"| Billing Artifact Accuracy | **{stress['billing_artifact_accuracy']:.4f}** |",
+        f"| Expected Calibration Error (`ECE`) | **{stress['ece']:.4f}** |",
+        f"| Billing Artifact Accuracy (incl. unflagged spikes) | **{stress['billing_artifact_accuracy']:.4f}** |",
         f"| Heat Demand Surge Specificity | **{stress['heat_surge_specificity']:.4f}** |",
         "",
-        "### Calibration Table (Temporal Score vs Empirical Leak Rate)",
+        "### Role-Ablation Ranking Comparison (`NDCG@3`)",
+        "",
+        "| Configuration | Mean `NDCG@3` | Notes |",
+        "|---|---:|---|",
+        f"| **Full 4-Role Fusion** | **{ab['full_4_role_fusion']:.4f}** | Temporal + Hydraulic + Citizen NLP + Impact Ranker |",
+        f"| Temporal Role Only | {ab['temporal_only']:.4f} | Misses corroborating pressure events, WO SLA & critical-site impact |",
+        f"| 3 Roles without Temporal | {ab['no_temporal_3_roles']:.4f} | Hydraulic + Citizen + Impact only (degraded mode) |",
+        f"| Deterministic Fallback Ranker | {ab['deterministic_fallback']:.4f} | Safe rule-based backup when model service is down |",
+        "",
+        "### Calibration Table (All 5 Score Bins)",
         "",
         "| Score Bin | Count | Mean Predicted Score | Empirical Leak Rate |",
         "|---|---:|---:|---:|",
@@ -469,9 +552,9 @@ def write_report(results: dict[str, Any]) -> None:
     lines += [
         "",
         "## 4. Honest Limitations",
-        "- The starter pack contains only 8 tagged metric rows across 4 DMAs; therefore bulk P/R/F1 and calibration metrics rely on a documented seeded synthetic generator.",
-        "- Holdout records omit `metered_consumption_kl` and `inflow_kl`, so holdout accuracy depends on the forward-carry imputation assumption.",
-        "- Real utility deployments should recalibrate probability bins with confirmed acoustic-survey repair logs over several billing cycles.",
+        "- The starter pack contains only 8 tagged metric rows across 4 DMAs; bulk P/R/F1, PR-AUC, ECE, and ablation metrics therefore rely on a documented seeded synthetic stress generator.",
+        "- Subtle early-onset leaks below ~10% night-flow uplift intentionally overlap with noisy normal days (+4%–9%), illustrating the real-world precision/recall boundary where field acoustic verification is essential.",
+        "- Holdout records omit `metered_consumption_kl` and `inflow_kl`, so holdout accuracy depends on the documented forward-carry imputation rule.",
         "",
     ]
 
@@ -484,10 +567,10 @@ def main() -> None:
         results = {
             "tagged_rows": evaluate_tagged_rows(tmp_dir),
             "holdout": evaluate_holdout(tmp_dir),
-            "synthetic_stress": evaluate_synthetic_stress(tmp_dir, n_slates=25, seed=2026),
+            "synthetic_stress": evaluate_synthetic_stress(tmp_dir, n_slates=30, seed=2026),
         }
     write_report(results)
-    print(json.dumps(results, indent=2, ensure_ascii=False))
+    print(json.dumps(results["synthetic_stress"], indent=2))
 
 
 if __name__ == "__main__":

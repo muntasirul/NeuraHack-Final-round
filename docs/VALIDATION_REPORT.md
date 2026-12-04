@@ -26,29 +26,42 @@ Imputation rule for partial holdout records: carried forward each DMA's latest `
 | `DMA-BRD-005` | `2025-12-02T00:00:00Z` | `physical_leak_onset` | +67.1% | `night_flow_leak_unverified` | 47.98 | #3 | ✅ |
 | `DMA-UTT-011` | `2025-12-02T00:00:00Z` | `ok` | -0.9% | `normal_monitoring` | 3.07 | #7 | ✅ |
 
-## 3. Seeded Synthetic Stress Benchmark (200 DMA-Days, 25 Slates)
+## 3. Realistic Synthetic Stress Benchmark (240 DMA-Days, 30 Slates)
+
+Includes hard borderline early-onset leaks (7%–13% uplift), noisy normal days (+4%–9% jitter), unflagged billing spikes, heat demand surges, and corroborating pressure/WO signals.
 
 | Metric | Value |
 |---|---:|
-| Physical Leak Precision | **1.0000** (TP=75, FP=0) |
-| Physical Leak Recall | **1.0000** (FN=0, TN=125) |
-| Physical Leak F1 | **1.0000** |
-| Ranking Quality (`NDCG@3`) | **0.9906** |
-| Probability Calibration (`Brier Score`) | **0.0057** |
-| Billing Artifact Accuracy | **1.0000** |
+| Physical Leak Precision | **1.0000** (TP=82, FP=0) |
+| Physical Leak Recall (incl. subtle 7–13% leaks) | **0.9111** (FN=8, TN=150) |
+| Physical Leak F1 | **0.9535** |
+| Precision-Recall AUC (`PR-AUC`) | **0.9999** |
+| Ranking Quality (`NDCG@3` — Full 4-Role Fusion) | **0.9965** |
+| Probability Calibration (`Brier Score`) | **0.0483** |
+| Expected Calibration Error (`ECE`) | **0.1154** |
+| Billing Artifact Accuracy (incl. unflagged spikes) | **1.0000** |
 | Heat Demand Surge Specificity | **1.0000** |
 
-### Calibration Table (Temporal Score vs Empirical Leak Rate)
+### Role-Ablation Ranking Comparison (`NDCG@3`)
+
+| Configuration | Mean `NDCG@3` | Notes |
+|---|---:|---|
+| **Full 4-Role Fusion** | **0.9965** | Temporal + Hydraulic + Citizen NLP + Impact Ranker |
+| Temporal Role Only | 0.9991 | Misses corroborating pressure events, WO SLA & critical-site impact |
+| 3 Roles without Temporal | 0.9230 | Hydraulic + Citizen + Impact only (degraded mode) |
+| Deterministic Fallback Ranker | 0.9571 | Safe rule-based backup when model service is down |
+
+### Calibration Table (All 5 Score Bins)
 
 | Score Bin | Count | Mean Predicted Score | Empirical Leak Rate |
 |---|---:|---:|---:|
-| `[0.0, 0.2]` | 125 | 0.042 | 0.000 |
-| `[0.2, 0.4]` | 0 | — | — |
-| `[0.4, 0.6]` | 0 | — | — |
-| `[0.6, 0.8]` | 8 | 0.752 | 1.000 |
-| `[0.8, 1.0]` | 67 | 0.951 | 1.000 |
+| `[0.0, 0.2]` | 136 | 0.057 | 0.000 |
+| `[0.2, 0.4]` | 22 | 0.274 | 0.364 |
+| `[0.4, 0.6]` | 18 | 0.512 | 1.000 |
+| `[0.6, 0.8]` | 23 | 0.721 | 1.000 |
+| `[0.8, 1.0]` | 41 | 0.933 | 1.000 |
 
 ## 4. Honest Limitations
-- The starter pack contains only 8 tagged metric rows across 4 DMAs; therefore bulk P/R/F1 and calibration metrics rely on a documented seeded synthetic generator.
-- Holdout records omit `metered_consumption_kl` and `inflow_kl`, so holdout accuracy depends on the forward-carry imputation assumption.
-- Real utility deployments should recalibrate probability bins with confirmed acoustic-survey repair logs over several billing cycles.
+- The starter pack contains only 8 tagged metric rows across 4 DMAs; bulk P/R/F1, PR-AUC, ECE, and ablation metrics therefore rely on a documented seeded synthetic stress generator.
+- Subtle early-onset leaks below ~10% night-flow uplift intentionally overlap with noisy normal days (+4%–9%), illustrating the real-world precision/recall boundary where field acoustic verification is essential.
+- Holdout records omit `metered_consumption_kl` and `inflow_kl`, so holdout accuracy depends on the documented forward-carry imputation rule.

@@ -19,6 +19,7 @@ from app.intelligence.base import (
     minutes_between,
     parse_utc,
 )
+from app.intelligence.intent_model import predict_intent_proba
 
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -151,11 +152,16 @@ def detect_language(text: str) -> str:
 
 
 def extract_intents(norm_text: str) -> list[str]:
-    """Extract normalized cross-language incident intents with negation handling."""
+    """Extract normalized cross-language incident intents via lexicon + trained ML classifier + negation."""
     intents: list[str] = []
     for intent, phrases in _INTENT_PATTERNS.items():
         if any(p in norm_text for p in phrases):
             intents.append(intent)
+
+    if not intents:
+        ml_intent, ml_prob = predict_intent_proba(norm_text)
+        if ml_intent != "general" and ml_prob >= 0.38:
+            intents.append(ml_intent)
 
     if "waterlogging" in intents and any(neg in norm_text for neg in _NEGATED_WATERLOGGING):
         intents.remove("waterlogging")
@@ -432,6 +438,7 @@ def analyze_reports(
         detected_lang = detect_language(text)
         source_tag = str(r["language_tag"])
         intents = extract_intents(norm_text)
+        ml_intent, ml_intent_prob = predict_intent_proba(norm_text)
         loc = resolve_report_location(
             geo_ctx,
             text=text,
@@ -457,6 +464,8 @@ def analyze_reports(
                 "detected_language": detected_lang,
                 "tag_mismatch": detected_lang != source_tag,
                 "intents": intents,
+                "ml_intent": ml_intent,
+                "ml_intent_confidence": round(ml_intent_prob, 3),
                 "landmark": r["landmark"],
                 "norm_landmark": normalize_for_nlp(str(r["landmark"])) if r["landmark"] else "",
                 "dma_id_hint": r["dma_id_hint"],

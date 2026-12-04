@@ -65,3 +65,14 @@ def test_ambiguous_mirpur_flagged_for_review(conn: sqlite3.Connection) -> None:
     assert res["resolved_dma_id"] is None
     assert res["needs_review"] is True
     assert res["geo_confidence"] <= 0.45
+
+
+def test_ml_intent_classifier_handles_unseen_banglish() -> None:
+    # Unseen Banglish phrasing not present in exact lexicon rules:
+    # 'fete' + 'rastay' + 'porche' -> leak_burst; 'uporer' + 'uthe na' + 'force' -> low_pressure
+    intents_burst = extract_intents(normalize_for_nlp("road 4 e main pipe fete rastay water porche"))
+    assert "leak_burst" in intents_burst
+
+    intents_low = extract_intents(normalize_for_nlp("uporer tolay water uthe na force onek kome gese"))
+    assert "low_pressure" in intents_low
+
