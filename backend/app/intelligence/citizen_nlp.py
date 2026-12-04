@@ -402,6 +402,18 @@ def analyze_reports(
     as_of_dt = parse_utc(as_of)
     geo_ctx = _load_geo_context(conn)
 
+    # Track latest leak_repaired closure timestamp per DMA so pre-repair complaints are resolved.
+    latest_repair_by_dma: dict[str, str] = {}
+    for wr in conn.execute(
+        "SELECT dma_id, closed_at FROM work_orders WHERE status = 'closed' AND resolution_code = 'leak_repaired' AND closed_at IS NOT NULL"
+    ).fetchall():
+        c_ts = str(wr["closed_at"])
+        if parse_utc(c_ts) <= as_of_dt:
+            d_id = str(wr["dma_id"])
+            prev = latest_repair_by_dma.get(d_id)
+            if prev is None or parse_utc(c_ts) > parse_utc(prev):
+                latest_repair_by_dma[d_id] = c_ts
+
     raw_rows = conn.execute(
         "SELECT * FROM citizen_reports ORDER BY ts ASC, report_id ASC"
     ).fetchall()
@@ -428,6 +440,10 @@ def analyze_reports(
             lat=r["lat"],
             lon=r["lon"],
         )
+        res_dma = loc["resolved_dma_id"]
+        if res_dma and res_dma in latest_repair_by_dma:
+            if parse_utc(ts) < parse_utc(latest_repair_by_dma[res_dma]):
+                continue
 
         processed.append(
             {

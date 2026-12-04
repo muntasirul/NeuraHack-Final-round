@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+class MetricsIngestRequest(BaseModel):
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    source: str = "api"
+
+
+class CaseCreateRequest(BaseModel):
+    dma_id: str
+    wo_id: str | None = None
+    pattern: str | None = None
+    next_step: str | None = None
+    rank_at_open: int | None = None
+    notes: str | None = None
+
+
+class CaseAssignRequest(BaseModel):
+    crew_id: str
+    note: str | None = None
+    override_reason: str | None = None
+
+
+class CaseTransitionRequest(BaseModel):
+    note: str | None = None
+
+
+class CaseCloseRequest(BaseModel):
+    resolution_code: str
+    note: str | None = None
+
+
+class ChaosModelServiceRequest(BaseModel):
+    down: bool
+
+
+class ChaosRoleRequest(BaseModel):
+    role: str
+    disabled: bool
+
+
+class ChaosDbRequest(BaseModel):
+    fail: bool

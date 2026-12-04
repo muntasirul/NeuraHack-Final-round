@@ -143,9 +143,27 @@ CREATE TABLE IF NOT EXISTS quarantine (
     raw_redacted TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cases (
+    case_id TEXT PRIMARY KEY,
+    dma_id TEXT NOT NULL REFERENCES dma_master(dma_id),
+    wo_id TEXT,
+    status TEXT NOT NULL,
+    owner_crew_id TEXT,
+    assignee_role TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    sim_ts TEXT NOT NULL,
+    pattern TEXT,
+    next_step TEXT,
+    rank_at_open INTEGER,
+    resolution_code TEXT,
+    notes TEXT
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,
+    sim_ts TEXT,
     actor TEXT NOT NULL,
     entity_type TEXT NOT NULL,
     entity_id TEXT NOT NULL,
@@ -176,10 +194,28 @@ def connect(path: Path | str) -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection) -> None:
     """Initialize all application tables and seed default system state."""
     conn.executescript(SCHEMA_DDL)
-    conn.execute(
-        "INSERT OR IGNORE INTO system_state(key, value) VALUES (?, ?)",
+    # Safe column migration for pre-existing audit_log tables.
+    cols = {
+        str(r["name"])
+        for r in conn.execute("PRAGMA table_info(audit_log)").fetchall()
+    }
+    if "sim_ts" not in cols:
+        conn.execute("ALTER TABLE audit_log ADD COLUMN sim_ts TEXT")
+
+    defaults = (
         ("as_of", DEFAULT_AS_OF),
+        ("state_version", "1"),
+        ("global_ingest_status", "ok"),
+        ("applied_scenarios", "[]"),
+        ("model_service_down", "0"),
+        ("disabled_roles", "[]"),
+        ("db_fail", "0"),
     )
+    for k, v in defaults:
+        conn.execute(
+            "INSERT OR IGNORE INTO system_state(key, value) VALUES (?, ?)",
+            (k, v),
+        )
     conn.commit()
 
 
@@ -210,3 +246,33 @@ def set_as_of(conn: sqlite3.Connection, as_of_ts: str) -> None:
         (as_of_ts,),
     )
     conn.commit()
+
+
+def get_state(conn: sqlite3.Connection, key: str, default: str = "") -> str:
+    """Read a key from system_state."""
+    row = conn.execute(
+        "SELECT value FROM system_state WHERE key = ?",
+        (key,),
+    ).fetchone()
+    return str(row["value"]) if row else default
+
+
+def set_state(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Upsert a key in system_state."""
+    conn.execute(
+        "INSERT OR REPLACE INTO system_state(key, value) VALUES (?, ?)",
+        (key, str(value)),
+    )
+    conn.commit()
+
+
+def get_state_version(conn: sqlite3.Connection) -> int:
+    """Return the integer state_version used for priority cache invalidation."""
+    return int(get_state(conn, "state_version", "1"))
+
+
+def bump_state_version(conn: sqlite3.Connection) -> int:
+    """Increment and persist system_state.state_version."""
+    nxt = get_state_version(conn) + 1
+    set_state(conn, "state_version", str(nxt))
+    return nxt

@@ -6,8 +6,8 @@ Team: **NewFaces in AI-era** · 7 hours · CPU-only · Target 98–100/100
 |---|---|---|
 | 1 | Scaffold, SQLite WAL schema, strict ingest + quarantine, PII redaction, 28-day backfill, DATA_NOTE v1, 26 tests | ✅ Done (26/26 pass) |
 | 2 | 5 intelligence roles + fusion + fallback + offline validation | ✅ Done (45/45 pass) |
-| 3 | FastAPI, cases + audit, scenario replay, chaos toggles, /health, /metrics | ⏳ Next |
-| 4 | Operator Command Center UI (React + Vite + Tailwind + Leaflet + Recharts) | ⏳ |
+| 3 | FastAPI, cases + audit, scenario replay, chaos toggles, /health, /metrics | ✅ Done (51/51 pass) |
+| 4 | Operator Command Center UI (React + Vite + Tailwind + Leaflet + Recharts) | ⏳ Next |
 | 5 | Docker Compose, load test, all docs, end-to-end rehearsal | ⏳ |
 
 Environment: `.venv` uses Python 3.12.13 (via uv); the Docker image uses python:3.11-slim. Docker is **not installed** on the dev Mac, so Docker Desktop must be installed before Phase 5 verification.

@@ -1,12 +1,31 @@
 from __future__ import annotations
 
+from collections import deque
 import json
 import logging
 import sys
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
 from app.observability.redact import redact_obj
+
+_LOG_BUFFER_LOCK = threading.Lock()
+_LOG_BUFFER: deque[dict[str, Any]] = deque(maxlen=200)
+
+
+def get_recent_logs(limit: int = 100) -> list[dict[str, Any]]:
+    """Return up to `limit` most recent redacted structured log entries (newest first)."""
+    with _LOG_BUFFER_LOCK:
+        items = list(_LOG_BUFFER)
+    items.reverse()
+    return items[: max(1, min(limit, 200))]
+
+
+def clear_log_buffer() -> None:
+    """Clear the in-memory structured log ring buffer."""
+    with _LOG_BUFFER_LOCK:
+        _LOG_BUFFER.clear()
 
 _STANDARD_RECORD_ATTRS = frozenset(
     {
@@ -63,6 +82,8 @@ class JsonFormatter(logging.Formatter):
             payload["exception"] = self.formatException(record.exc_info)
 
         safe_payload = redact_obj(payload)
+        with _LOG_BUFFER_LOCK:
+            _LOG_BUFFER.append(safe_payload)
         return json.dumps(safe_payload, ensure_ascii=False)
 
 
