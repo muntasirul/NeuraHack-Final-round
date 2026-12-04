@@ -210,20 +210,46 @@ export const DmaMap: React.FC<Props> = ({
       bounds.extend([s.lat, s.lon]);
     }
 
+    const intentStyle = (intents: string[]): { stroke: string; fill: string; label: string } => {
+      if (intents.includes("leak_burst")) {
+        return { stroke: "#be123c", fill: "#fb7185", label: "Pipe Leak / Burst" };
+      }
+      if (intents.includes("no_water")) {
+        return { stroke: "#b45309", fill: "#fbbf24", label: "No Water" };
+      }
+      if (intents.includes("low_pressure")) {
+        return { stroke: "#0369a1", fill: "#38bdf8", label: "Low Pressure" };
+      }
+      if (intents.includes("waterlogging")) {
+        return { stroke: "#4338ca", fill: "#818cf8", label: "Waterlogging" };
+      }
+      return { stroke: "#ca8a04", fill: "#fde047", label: "General Report" };
+    };
+
     for (const cl of clusters) {
       if (cl.lat == null || cl.lon == null) continue;
       const radius = Math.min(20, 8 + cl.raw_count * 1.5);
+      const st = intentStyle(cl.intents ?? []);
       const marker = L.circleMarker([cl.lat, cl.lon], {
         radius,
-        color: "#ca8a04",
-        weight: 2,
-        fillColor: "#fde047",
-        fillOpacity: 0.78,
+        color: st.stroke,
+        weight: 2.5,
+        fillColor: st.fill,
+        fillOpacity: 0.85,
       });
+      marker.bindTooltip(
+        `<div style="font-size:11px;line-height:1.35;color:#0f172a">
+          <strong>${st.label}</strong> · <code>${cl.dma_id ?? "Review"}</code><br/>
+          ${cl.landmark ? `<span>${cl.landmark}</span> · ` : ""}${cl.raw_count} report(s)
+        </div>`,
+        { direction: "top" }
+      );
       marker.bindPopup(
-        `<div style="font-size:12px;max-width:240px">
-          <strong>Report Cluster ${cl.cluster_id}</strong> (${cl.raw_count} raw → 1 cluster)<br/>
-          DMA: <code>${cl.dma_id ?? "Needs Review"}</code><br/>
+        `<div style="font-size:12px;max-width:250px">
+          <strong>${st.label} (${cl.cluster_id})</strong> · ${cl.raw_count} raw → 1 cluster<br/>
+          DMA: <code>${cl.dma_id ?? "Needs Review"}</code>${
+            cl.landmark ? ` · ${cl.landmark}` : ""
+          }<br/>
           Intents: <code>${cl.intents.join(", ")}</code><br/>
           Geo conf: ${Math.round(cl.mean_geo_confidence * 100)}%<br/>
           <em style="color:#475569">"${cl.sample_text}"</em>
@@ -286,7 +312,16 @@ export const DmaMap: React.FC<Props> = ({
             <span className="inline-block h-3.5 w-3.5 rounded bg-rose-600 text-center text-[9px] font-bold text-white">H</span> Critical Site
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full border border-yellow-600 bg-yellow-300" /> Cluster
+            <span className="h-2.5 w-2.5 rounded-full border border-rose-700 bg-rose-400" /> Leak
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full border border-amber-700 bg-amber-400" /> No Water
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full border border-sky-700 bg-sky-400" /> Low Pressure
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full border border-indigo-700 bg-indigo-400" /> Waterlogging
           </span>
         </div>
       </div>
