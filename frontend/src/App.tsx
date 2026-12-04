@@ -65,6 +65,7 @@ export default function App() {
   const [obsLogs, setObsLogs] = useState<any[]>([]);
   const [quarantine, setQuarantine] = useState<QuarantineRow[]>([]);
   const [loadTest, setLoadTest] = useState<any>(null);
+  const [validation, setValidation] = useState<any>(null);
 
   const [selectedDmaId, setSelectedDmaId] = useState<string>("DMA-GUL-014");
   const [detail, setDetail] = useState<PriorityDetailResponse | null>(null);
@@ -94,6 +95,7 @@ export default function App() {
         logRes,
         qRes,
         ltRes,
+        valRes,
       ] = await Promise.all([
         api.getPriorities(),
         api.getGeoDmas(),
@@ -109,6 +111,7 @@ export default function App() {
         api.getObsLogs(80),
         api.getQuarantine(),
         api.getLoadTestLatest(),
+        api.getValidationLatest(),
       ]);
 
       setPriorities(pRes);
@@ -125,6 +128,7 @@ export default function App() {
       setObsLogs(logRes.logs);
       if (!qRes.degraded_read_only) setQuarantine(qRes.items);
       setLoadTest(ltRes);
+      setValidation(valRes);
     } catch (err: any) {
       showToast("err", `Refresh failed: ${err?.message ?? err}`);
     }
@@ -500,6 +504,7 @@ export default function App() {
               logs={obsLogs}
               quarantine={quarantine}
               loadTest={loadTest}
+              validation={validation}
               readOnly={readOnly}
               onUploadCsv={handleUploadCsv}
             />

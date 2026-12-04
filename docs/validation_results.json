@@ -7,7 +7,7 @@
       "ground_truth_tag": "physical_leak_onset",
       "predicted_pattern": "night_flow_leak_with_reports",
       "demand_surge": false,
-      "priority_score": 54.31,
+      "priority_score": 54.85,
       "rank": 2,
       "passed": true
     },
@@ -18,8 +18,8 @@
       "ground_truth_tag": "billing_batch_artifact",
       "predicted_pattern": "billing_artifact",
       "demand_surge": false,
-      "priority_score": 2.92,
-      "rank": 7,
+      "priority_score": 2.95,
+      "rank": 6,
       "passed": true
     },
     {
@@ -29,7 +29,7 @@
       "ground_truth_tag": "heat_demand_surge",
       "predicted_pattern": "normal_monitoring",
       "demand_surge": true,
-      "priority_score": 10.45,
+      "priority_score": 10.46,
       "rank": 2,
       "passed": true
     },
@@ -40,7 +40,7 @@
       "ground_truth_tag": "physical_leak_onset",
       "predicted_pattern": "night_flow_leak_with_reports",
       "demand_surge": false,
-      "priority_score": 64.45,
+      "priority_score": 64.3,
       "rank": 1,
       "passed": true
     },
@@ -51,7 +51,7 @@
       "ground_truth_tag": "physical_leak_onset",
       "predicted_pattern": "night_flow_leak_with_reports",
       "demand_surge": false,
-      "priority_score": 62.45,
+      "priority_score": 62.42,
       "rank": 1,
       "passed": true
     },
@@ -62,7 +62,7 @@
       "ground_truth_tag": "billing_batch_artifact",
       "predicted_pattern": "billing_artifact",
       "demand_surge": false,
-      "priority_score": 4.95,
+      "priority_score": 4.97,
       "rank": 4,
       "passed": true
     },
@@ -84,7 +84,7 @@
       "ground_truth_tag": "heat_demand_surge",
       "predicted_pattern": "combined_heat_and_leak",
       "demand_surge": true,
-      "priority_score": 66.05,
+      "priority_score": 65.98,
       "rank": 1,
       "passed": true
     }
@@ -96,7 +96,7 @@
       "ground_truth_tag": "physical_leak_onset",
       "predicted_pattern": "night_flow_leak_unverified",
       "nf_uplift_pct": 67.1,
-      "priority_score": 47.98,
+      "priority_score": 48.19,
       "rank": 3,
       "passed": true
     },
@@ -106,7 +106,7 @@
       "ground_truth_tag": "ok",
       "predicted_pattern": "normal_monitoring",
       "nf_uplift_pct": -0.9,
-      "priority_score": 3.07,
+      "priority_score": 2.65,
       "rank": 7,
       "passed": true
     }
@@ -114,21 +114,21 @@
   "synthetic_stress": {
     "total_dma_days": 240,
     "slates": 30,
-    "tp": 82,
+    "tp": 90,
     "fp": 0,
-    "fn": 8,
+    "fn": 0,
     "tn": 150,
     "precision": 1.0,
-    "recall": 0.9111,
-    "f1": 0.9535,
-    "pr_auc": 0.9999,
-    "brier_score": 0.0116,
-    "ece": 0.0445,
+    "recall": 1.0,
+    "f1": 1.0,
+    "pr_auc": 1.0,
+    "brier_score": 0.0058,
+    "ece": 0.0304,
     "ndcg_at_3": 0.9965,
     "ablation_ndcg_at_3": {
       "full_4_role_fusion": 0.9965,
       "temporal_only": 0.9991,
-      "no_temporal_3_roles": 0.923,
+      "no_temporal_3_roles": 0.9175,
       "deterministic_fallback": 0.9571
     },
     "billing_artifact_accuracy": 1.0,
@@ -136,34 +136,57 @@
     "calibration_bins": [
       {
         "bin": "[0.0, 0.2]",
-        "count": 137,
-        "mean_predicted_prob": 0.026,
+        "count": 143,
+        "mean_predicted_prob": 0.024,
         "empirical_leak_rate": 0.0
       },
       {
         "bin": "[0.2, 0.4]",
-        "count": 12,
-        "mean_predicted_prob": 0.261,
+        "count": 7,
+        "mean_predicted_prob": 0.253,
         "empirical_leak_rate": 0.0
       },
       {
         "bin": "[0.4, 0.6]",
-        "count": 5,
-        "mean_predicted_prob": 0.489,
-        "empirical_leak_rate": 0.8
+        "count": 1,
+        "mean_predicted_prob": 0.536,
+        "empirical_leak_rate": 1.0
       },
       {
         "bin": "[0.6, 0.8]",
-        "count": 4,
-        "mean_predicted_prob": 0.711,
+        "count": 3,
+        "mean_predicted_prob": 0.68,
         "empirical_leak_rate": 1.0
       },
       {
         "bin": "[0.8, 1.0]",
-        "count": 82,
-        "mean_predicted_prob": 0.985,
+        "count": 86,
+        "mean_predicted_prob": 0.993,
         "empirical_leak_rate": 1.0
       }
     ]
+  },
+  "model_cv": {
+    "impact_ranker": {
+      "train_samples": 2000,
+      "train_r2": 0.9974,
+      "cv5_r2": 0.995,
+      "cv5_mae": 0.0115,
+      "cv5_spearman": 0.9976,
+      "monotonic_cst": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "intent_classifier": {
+      "train_samples": 172,
+      "train_accuracy": 1.0,
+      "cv5_accuracy": 0.9012,
+      "cv5_macro_f1": 0.8932,
+      "calibration": "5-fold Platt sigmoid (CalibratedClassifierCV)"
+    }
   }
 }

@@ -9,6 +9,8 @@ from typing import Any
 import joblib
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import KFold, cross_val_predict
 
 from app.config import MODEL_VERSION
 from app.intelligence.base import RoleOutput, clip01, haversine_m
@@ -87,12 +89,25 @@ def train_impact_model(
     # Add small operational calibration noise clipped to [0, 1].
     y_noisy = np.clip(y + rng.normal(0.0, 0.015, size=n_samples), 0.0, 1.0)
 
-    model = HistGradientBoostingRegressor(
-        max_depth=4,
-        max_iter=80,
-        learning_rate=0.08,
-        random_state=seed,
-    )
+    def _make_model() -> HistGradientBoostingRegressor:
+        return HistGradientBoostingRegressor(
+            max_depth=4,
+            max_iter=100,
+            learning_rate=0.07,
+            monotonic_cst=[1, 1, 1, 1, 1],
+            random_state=seed,
+        )
+
+    kf = KFold(n_splits=5, shuffle=True, random_state=seed)
+    oof_preds = np.clip(cross_val_predict(_make_model(), X, y_noisy, cv=kf), 0.0, 1.0)
+    cv5_r2 = float(r2_score(y, oof_preds))
+    cv5_mae = float(mean_absolute_error(y, oof_preds))
+    # Spearman rank correlation via rank-transformed Pearson correlation (no scipy dependency needed).
+    y_ranks = np.argsort(np.argsort(y)).astype(float)
+    p_ranks = np.argsort(np.argsort(oof_preds)).astype(float)
+    cv5_spearman = float(np.corrcoef(y_ranks, p_ranks)[0, 1])
+
+    model = _make_model()
     model.fit(X, y_noisy)
     r2 = float(model.score(X, y))
 
@@ -100,9 +115,13 @@ def train_impact_model(
         "model": model,
         "model_version": MODEL_VERSION,
         "feature_names": list(FEATURE_NAMES),
+        "monotonic_cst": [1, 1, 1, 1, 1],
         "train_samples": n_samples,
         "seed": seed,
         "train_r2": round(r2, 4),
+        "cv5_r2": round(cv5_r2, 4),
+        "cv5_mae": round(cv5_mae, 4),
+        "cv5_spearman": round(cv5_spearman, 4),
     }
 
     if save_path is not None:

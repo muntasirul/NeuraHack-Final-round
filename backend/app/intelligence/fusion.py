@@ -215,7 +215,10 @@ def fuse_and_rank(
         h_feat = h_ro.features
         c_feat = c_ro.features
 
-        temporal_elevated = t_ro.status != "down" and t_ro.score >= ELEVATED_THRESHOLD
+        temporal_elevated = t_ro.status != "down" and (
+            t_ro.score >= ELEVATED_THRESHOLD
+            or float(t_feat.get("leak_probability", 0.0)) >= 0.50
+        )
         hydraulic_elevated = h_ro.status != "down" and h_ro.score >= ELEVATED_THRESHOLD
         citizen_elevated = c_ro.status != "down" and c_ro.score >= ELEVATED_THRESHOLD
 
@@ -326,28 +329,48 @@ def fuse_and_rank(
         elif pattern == "report_driven_unverified":
             safe_next_step = "verification_first"
 
-        # Aggregate confidence + strict safety caps (never overconfident on stale/offline/conflict).
+        # Aggregate confidence + strict safety caps + transparent drivers.
         mean_conf = sum(eff_confs.values()) / len(eff_confs)
         elevated_cnt = sum(
             1
             for r in active_roles
             if role_map[r].score >= ELEVATED_THRESHOLD
         )
+        confidence_drivers: list[str] = [
+            f"{len(active_roles)}/4 intelligence roles active (mean {round(mean_conf * 100)}%)"
+        ]
         if conflict_detected:
             agree_factor = 0.70
+            confidence_drivers.append("×0.70 signal conflict penalty")
         elif elevated_cnt >= 2 or elevated_cnt == 0:
             agree_factor = 0.98
+            confidence_drivers.append(
+                "Cross-role corroboration (×0.98)"
+                if elevated_cnt >= 2
+                else "Consistent normal monitoring (×0.98)"
+            )
         else:
             agree_factor = 0.94
+            confidence_drivers.append("Single-role elevation (×0.94)")
         coverage_factor = (len(active_roles) / 4.0) ** 0.5
+        if len(active_roles) < 4:
+            confidence_drivers.append(f"Coverage factor ×{coverage_factor:.2f} (role down)")
         confidence = clip01(mean_conf * agree_factor * coverage_factor)
+
+        if feed_state == "live":
+            confidence_drivers.append("Live pressure telemetry verified")
+        elif feed_state == "no_sensor":
+            confidence_drivers.append("No dedicated pressure sensor (hydraulics capped)")
 
         if feed_state == "offline":
             confidence = min(confidence, 0.40)
+            confidence_drivers.append("Hard safety cap ≤40% (offline telemetry)")
         elif feed_state == "stale":
             confidence = min(confidence, 0.55)
+            confidence_drivers.append("Hard safety cap ≤55% (stale telemetry)")
         elif pattern == "billing_artifact":
             confidence = min(confidence, 0.70)
+            confidence_drivers.append("Billing artifact cap ≤70% (audit review)")
 
         review_required = bool(
             conflict_detected
@@ -376,6 +399,7 @@ def fuse_and_rank(
                 "zone_code": str(meta["zone_code"]),
                 "priority_score": round(priority_score, 2),
                 "confidence": round(confidence, 3),
+                "confidence_drivers": confidence_drivers,
                 "review_required": review_required,
                 "auto_dispatch": False,
                 "fallback_active": False,

@@ -111,3 +111,32 @@ def test_ingest_json_and_file_upload_quarantine(
         assert q["count"] == 7
         # Confirm phone number was redacted in quarantine.
         assert "01712345678" not in str(q["items"])
+
+
+def test_validation_and_nlp_preview_and_confidence_drivers(tmp_path: Path) -> None:
+    app = create_app(db_path=tmp_path / "val.db")
+    with TestClient(app) as client:
+        # Priorities expose transparent confidence_drivers.
+        pr = client.get("/api/v1/priorities").json()
+        assert len(pr["items"]) == 8
+        assert len(pr["items"][0]["confidence_drivers"]) >= 2
+
+        # Validation endpoint serves offline evaluation + 5-fold CV metrics.
+        val = client.get("/api/v1/validation/latest").json()
+        assert val["available"] is True
+        assert val["model_cv"]["impact_ranker"]["cv5_r2"] >= 0.98
+        assert val["model_cv"]["intent_classifier"]["cv5_accuracy"] >= 0.85
+
+        # Live bilingual NLP preview handles Bangla + negation + gazetteer.
+        nlp = client.post(
+            "/api/v1/nlp/preview",
+            json={"text": "জলাবদ্ধতা না, ধানমন্ডি ২৭-এ সকাল থেকে পানি নেই"},
+        )
+        assert nlp.status_code == 200
+        nj = nlp.json()
+        assert nj["detected_language"] == "bn"
+        assert "no_water" in nj["intents"]
+        assert "waterlogging" not in nj["intents"]
+        assert nj["negated_waterlogging"] is True
+        assert nj["location"]["resolved_dma_id"] == "DMA-DHN-003"
+        assert sum(nj["calibrated_probabilities"].values()) > 0.98

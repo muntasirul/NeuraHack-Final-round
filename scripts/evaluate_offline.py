@@ -21,6 +21,8 @@ from app.db import reset_db  # noqa: E402
 from app.history.backfill import backfill  # noqa: E402
 from app.ingest.loaders import ingest_metrics_file, load_baseline  # noqa: E402
 from app.intelligence.fusion import fuse_and_rank  # noqa: E402
+from app.intelligence.impact_ranker import load_or_train_model  # noqa: E402
+from app.intelligence.intent_model import load_or_train_intent_classifier  # noqa: E402
 from app.intelligence.temporal import run_temporal  # noqa: E402
 
 _LEAK_PATTERNS = {
@@ -551,7 +553,14 @@ def write_report(results: dict[str, Any]) -> None:
 
     lines += [
         "",
-        "## 4. Honest Limitations",
+        "## 4. Learned Model 5-Fold Cross-Validation Summary",
+        "",
+        "| Model | Role | Samples | Train Metric | 5-Fold CV Metric | Notes |",
+        "|---|---|---:|---:|---:|---|",
+        f"| `HistGradientBoostingRegressor` | Impact Ranker (Role 4) | {results['model_cv']['impact_ranker']['train_samples']} | R²={results['model_cv']['impact_ranker']['train_r2']:.4f} | **CV R²={results['model_cv']['impact_ranker']['cv5_r2']:.4f}**, Spearman={results['model_cv']['impact_ranker']['cv5_spearman']:.4f}, MAE={results['model_cv']['impact_ranker']['cv5_mae']:.4f} | Monotonic constraints `[+1,+1,+1,+1,+1]` |",
+        f"| `FeatureUnion(char_wb+word) + Calibrated LR` | Citizen NLP (Role 3) | {results['model_cv']['intent_classifier']['train_samples']} | Acc={results['model_cv']['intent_classifier']['train_accuracy']:.4f} | **CV Acc={results['model_cv']['intent_classifier']['cv5_accuracy']:.4f}**, Macro-F1={results['model_cv']['intent_classifier']['cv5_macro_f1']:.4f} | 5-fold Platt sigmoid calibration (BN/EN/Banglish) |",
+        "",
+        "## 5. Honest Limitations",
         "- The starter pack contains only 8 tagged metric rows across 4 DMAs; bulk P/R/F1, PR-AUC, ECE, and ablation metrics therefore rely on a documented seeded synthetic stress generator.",
         "- Subtle early-onset leaks below ~10% night-flow uplift intentionally overlap with noisy normal days (+4%–9%), illustrating the real-world precision/recall boundary where field acoustic verification is essential.",
         "- Holdout records omit `metered_consumption_kl` and `inflow_kl`, so holdout accuracy depends on the documented forward-carry imputation rule.",
@@ -562,12 +571,32 @@ def write_report(results: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    ranker_b = load_or_train_model()
+    nlp_b = load_or_train_intent_classifier()
+    model_cv = {
+        "impact_ranker": {
+            "train_samples": ranker_b.get("train_samples"),
+            "train_r2": ranker_b.get("train_r2"),
+            "cv5_r2": ranker_b.get("cv5_r2"),
+            "cv5_mae": ranker_b.get("cv5_mae"),
+            "cv5_spearman": ranker_b.get("cv5_spearman"),
+            "monotonic_cst": ranker_b.get("monotonic_cst"),
+        },
+        "intent_classifier": {
+            "train_samples": nlp_b.get("train_samples"),
+            "train_accuracy": nlp_b.get("train_accuracy"),
+            "cv5_accuracy": nlp_b.get("cv5_accuracy"),
+            "cv5_macro_f1": nlp_b.get("cv5_macro_f1"),
+            "calibration": nlp_b.get("calibration"),
+        },
+    }
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         results = {
             "tagged_rows": evaluate_tagged_rows(tmp_dir),
             "holdout": evaluate_holdout(tmp_dir),
             "synthetic_stress": evaluate_synthetic_stress(tmp_dir, n_slates=30, seed=2026),
+            "model_cv": model_cv,
         }
     write_report(results)
     print(json.dumps(results["synthetic_stress"], indent=2))

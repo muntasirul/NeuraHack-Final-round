@@ -253,6 +253,34 @@ export const InlineInspector: React.FC<Props> = ({
               })}
             </div>
 
+            {/* Transparent Confidence Drivers */}
+            {item.confidence_drivers && item.confidence_drivers.length > 0 && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
+                <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <span>Confidence Drivers ({confPct}%)</span>
+                  {item.roles?.temporal?.features?.leak_probability != null && (
+                    <span className="font-mono text-sky-700">
+                      Platt P(leak)={" "}
+                      {Math.round(
+                        Number(item.roles.temporal.features.leak_probability) * 100
+                      )}
+                      %
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {item.confidence_drivers.map((drv, i) => (
+                    <span
+                      key={i}
+                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] text-slate-700"
+                    >
+                      {drv}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Multi-Cause Highlight (Scenario D) */}
             {exp.multi_cause_narrative && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-950">

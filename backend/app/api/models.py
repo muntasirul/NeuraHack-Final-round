@@ -44,3 +44,8 @@ class ChaosRoleRequest(BaseModel):
 
 class ChaosDbRequest(BaseModel):
     fail: bool
+
+
+class NlpPreviewRequest(BaseModel):
+    text: str = Field(..., min_length=2, max_length=600)
+    landmark: str | None = None

@@ -19,7 +19,10 @@ from app.intelligence.base import (
     minutes_between,
     parse_utc,
 )
-from app.intelligence.intent_model import predict_intent_proba
+from app.intelligence.intent_model import (
+    predict_intent_distribution,
+    predict_intent_proba,
+)
 
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -718,3 +721,29 @@ def run_citizen_nlp(
         )
 
     return outputs
+
+
+def preview_report_nlp(
+    conn: sqlite3.Connection,
+    text: str,
+    landmark: str | None = None,
+) -> dict[str, Any]:
+    """Run live read-only bilingual NLP + geo resolution preview on a custom citizen report."""
+    t0 = time.perf_counter()
+    norm = normalize_for_nlp(text)
+    lang = detect_language(text)
+    intents = extract_intents(norm)
+    probs = predict_intent_distribution(text)
+    negated_waterlogging = any(neg in norm for neg in _NEGATED_WATERLOGGING)
+    geo_ctx = _load_geo_context(conn)
+    loc = resolve_report_location(geo_ctx, text=text, landmark=landmark)
+    return {
+        "raw_text": text,
+        "normalized_text": norm,
+        "detected_language": lang,
+        "intents": intents,
+        "negated_waterlogging": negated_waterlogging,
+        "calibrated_probabilities": probs,
+        "location": loc,
+        "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+    }

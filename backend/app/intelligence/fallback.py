@@ -165,6 +165,10 @@ def run_fallback(
                 "zone_code": str(dma["zone_code"]),
                 "priority_score": priority_score,
                 "confidence": round(confidence, 3),
+                "confidence_drivers": [
+                    "Deterministic fallback ranker active (model service down)",
+                    "Hard safety cap ≤50% (operator review required)",
+                ],
                 "review_required": True,
                 "auto_dispatch": False,
                 "fallback_active": True,

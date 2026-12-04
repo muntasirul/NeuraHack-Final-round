@@ -132,6 +132,12 @@ export const api = {
       "/api/v1/ingest/quarantine"
     ),
   getLoadTestLatest: () => req<any>("/api/v1/loadtest/latest"),
+  getValidationLatest: () => req<any>("/api/v1/validation/latest"),
+  previewNlp: (text: string, landmark?: string) =>
+    req<any>("/api/v1/nlp/preview", {
+      method: "POST",
+      body: JSON.stringify({ text, landmark: landmark || undefined }),
+    }),
   uploadIngestCsv: (file: File, entity = "dma_metrics", source = "api") => {
     const fd = new FormData();
     fd.append("file", file);

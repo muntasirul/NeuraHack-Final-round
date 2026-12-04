@@ -1,10 +1,13 @@
 import React, { useRef, useState } from "react";
 import {
   Activity,
+  Award,
   CheckCircle2,
   ExternalLink,
   FileWarning,
   Gauge,
+  Languages,
+  Send,
   Server,
   Terminal,
   Upload,
@@ -19,6 +22,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { api } from "../api";
 import type { HealthResponse, QuarantineRow } from "../types";
 
 interface Props {
@@ -27,9 +31,17 @@ interface Props {
   logs: any[];
   quarantine: QuarantineRow[];
   loadTest: any;
+  validation: any;
   readOnly: boolean;
   onUploadCsv: (file: File) => Promise<void>;
 }
+
+const NLP_PRESETS = [
+  "মিরপুর ১০ এ মেইন পাইপ ফেটে পরিষ্কার পানি বের হচ্ছে",
+  "জলাবদ্ধতা না, ধানমন্ডি ২৭-এ সকাল থেকে পানি নেই",
+  "beribadh road e panir chap khub kom, shower e matro trickle",
+  "Mirpur e pani nai (ambiguous bare area test)",
+];
 
 export const ObservabilityView: React.FC<Props> = ({
   health,
@@ -37,12 +49,33 @@ export const ObservabilityView: React.FC<Props> = ({
   logs,
   quarantine,
   loadTest,
+  validation,
   readOnly,
   onUploadCsv,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [nlpText, setNlpText] = useState(NLP_PRESETS[0]);
+  const [nlpLoading, setNlpLoading] = useState(false);
+  const [nlpResult, setNlpResult] = useState<any>(null);
+  const [nlpError, setNlpError] = useState<string | null>(null);
+
+  const runNlpPreview = async (sample?: string) => {
+    const text = (sample ?? nlpText).trim();
+    if (!text) return;
+    if (sample !== undefined) setNlpText(sample);
+    setNlpLoading(true);
+    setNlpError(null);
+    try {
+      const res = await api.previewNlp(text);
+      setNlpResult(res);
+    } catch (err: any) {
+      setNlpError(err?.message ?? String(err));
+    } finally {
+      setNlpLoading(false);
+    }
+  };
 
   const roleChartData = Object.entries(summary?.roles ?? {}).map(
     ([role, info]: [string, any]) => ({
@@ -227,6 +260,257 @@ export const ObservabilityView: React.FC<Props> = ({
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      {/* Row 2.5: Model Validation, Calibration & Live Bilingual NLP Tester */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Validation, Calibration & 5-Fold CV Card */}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-7">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <Award className="h-4 w-4 text-emerald-600" />
+              Offline Model Validation, Calibration &amp; 5-Fold CV
+            </h3>
+            {validation?.available && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                {validation.tagged_rows?.filter((r: any) => r.passed).length ?? 0}/
+                {validation.tagged_rows?.length ?? 0} Tagged ·{" "}
+                {validation.holdout?.filter((r: any) => r.passed).length ?? 0}/
+                {validation.holdout?.length ?? 0} Holdout
+              </span>
+            )}
+          </div>
+          {!validation?.available ? (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-500">
+              Run <code>scripts/evaluate_offline.py</code> to populate validation metrics.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2 text-xs tabular-nums sm:grid-cols-6">
+                {[
+                  {
+                    label: "PR-AUC",
+                    val: validation.synthetic_stress?.pr_auc?.toFixed(4),
+                    cls: "text-emerald-700",
+                  },
+                  {
+                    label: "F1 Score",
+                    val: validation.synthetic_stress?.f1?.toFixed(4),
+                    cls: "text-emerald-700",
+                  },
+                  {
+                    label: "NDCG@3",
+                    val: validation.synthetic_stress?.ndcg_at_3?.toFixed(4),
+                    cls: "text-sky-700",
+                  },
+                  {
+                    label: "Brier",
+                    val: validation.synthetic_stress?.brier_score?.toFixed(4),
+                    cls: "text-sky-700",
+                  },
+                  {
+                    label: "ECE",
+                    val: validation.synthetic_stress?.ece?.toFixed(4),
+                    cls: "text-indigo-700",
+                  },
+                  {
+                    label: "Billing Acc",
+                    val: validation.synthetic_stress?.billing_artifact_accuracy?.toFixed(2),
+                    cls: "text-slate-900",
+                  },
+                ].map((m) => (
+                  <div
+                    key={m.label}
+                    className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-center"
+                  >
+                    <div className="text-[10px] text-slate-500">{m.label}</div>
+                    <div className={`mt-0.5 font-mono text-sm font-bold ${m.cls}`}>
+                      {m.val ?? "—"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {validation.model_cv && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5 text-[11px]">
+                    <div className="font-semibold text-slate-900">
+                      Role 4: Monotonic Impact Ranker (HGB)
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10.5px] text-slate-600">
+                      <span>
+                        5-Fold CV R²:{" "}
+                        <strong className="text-emerald-700">
+                          {validation.model_cv.impact_ranker?.cv5_r2?.toFixed(4)}
+                        </strong>
+                      </span>
+                      <span>
+                        Spearman:{" "}
+                        <strong className="text-sky-700">
+                          {validation.model_cv.impact_ranker?.cv5_spearman?.toFixed(4)}
+                        </strong>
+                      </span>
+                      <span>
+                        MAE: {validation.model_cv.impact_ranker?.cv5_mae?.toFixed(4)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5 text-[11px]">
+                    <div className="font-semibold text-slate-900">
+                      Role 3: Bilingual Citizen NLP (Calibrated LR)
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10.5px] text-slate-600">
+                      <span>
+                        5-Fold CV Acc:{" "}
+                        <strong className="text-emerald-700">
+                          {(
+                            (validation.model_cv.intent_classifier?.cv5_accuracy ?? 0) *
+                            100
+                          ).toFixed(1)}
+                          %
+                        </strong>
+                      </span>
+                      <span>
+                        Macro-F1:{" "}
+                        <strong className="text-sky-700">
+                          {(
+                            (validation.model_cv.intent_classifier?.cv5_macro_f1 ?? 0) *
+                            100
+                          ).toFixed(1)}
+                          %
+                        </strong>
+                      </span>
+                      <span>n={validation.model_cv.intent_classifier?.train_samples}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {validation.synthetic_stress?.ablation_ndcg_at_3 && (
+                <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-slate-600">
+                  <span className="font-semibold text-slate-700">Ablation NDCG@3:</span>
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-emerald-800 ring-1 ring-emerald-200">
+                    Full 4-Role{" "}
+                    {validation.synthetic_stress.ablation_ndcg_at_3.full_4_role_fusion?.toFixed(
+                      4
+                    )}
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">
+                    No-Temporal{" "}
+                    {validation.synthetic_stress.ablation_ndcg_at_3.no_temporal_3_roles?.toFixed(
+                      4
+                    )}
+                  </span>
+                  <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-amber-800 ring-1 ring-amber-200">
+                    Fallback{" "}
+                    {validation.synthetic_stress.ablation_ndcg_at_3.deterministic_fallback?.toFixed(
+                      4
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Interactive Live Bangla/Banglish/English Citizen NLP Tester */}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <Languages className="h-4 w-4 text-sky-600" />
+              Live Bilingual NLP &amp; Geo Tester
+            </h3>
+            <span className="font-mono text-[10px] text-slate-500">
+              BN · Banglish · EN
+            </span>
+          </div>
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              value={nlpText}
+              onChange={(e) => setNlpText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") runNlpPreview();
+              }}
+              placeholder="Type any Bangla, Banglish, or English water complaint..."
+              className="font-bengali flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            />
+            <button
+              type="button"
+              disabled={readOnly || nlpLoading}
+              onClick={() => runNlpPreview()}
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Test
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {NLP_PRESETS.map((p, idx) => (
+              <button
+                key={idx}
+                type="button"
+                disabled={readOnly || nlpLoading}
+                onClick={() => runNlpPreview(p)}
+                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800"
+              >
+                Sample {idx + 1}
+              </button>
+            ))}
+          </div>
+
+          {nlpError && (
+            <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800">
+              {nlpError}
+            </div>
+          )}
+
+          {nlpResult && (
+            <div className="mt-2.5 space-y-2 rounded-lg border border-slate-200 bg-slate-50/90 p-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-sky-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-sky-800">
+                  lang: {nlpResult.detected_language}
+                </span>
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                  intent: {(nlpResult.intents ?? []).join(", ")}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                    nlpResult.location?.needs_review
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-slate-200 text-slate-800"
+                  }`}
+                >
+                  DMA: {nlpResult.location?.resolved_dma_id ?? "Needs Review"} (
+                  {Math.round((nlpResult.location?.geo_confidence ?? 0) * 100)}%)
+                </span>
+                {nlpResult.negated_waterlogging && (
+                  <span className="rounded bg-purple-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-800">
+                    negation guard active
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1">
+                {Object.entries(nlpResult.calibrated_probabilities ?? {}).map(
+                  ([cls, prob]: [string, any]) => (
+                    <div key={cls} className="flex items-center gap-2 font-mono text-[10px]">
+                      <span className="w-24 text-slate-600">{cls}</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full bg-sky-600"
+                          style={{ width: `${Math.round(Number(prob) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="w-9 text-right tabular-nums text-slate-700">
+                        {Math.round(Number(prob) * 100)}%
+                      </span>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

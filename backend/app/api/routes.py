@@ -19,6 +19,7 @@ from app.api.models import (
     ChaosModelServiceRequest,
     ChaosRoleRequest,
     MetricsIngestRequest,
+    NlpPreviewRequest,
 )
 from app.cases.service import (
     CaseError,
@@ -37,7 +38,7 @@ from app.ingest import quarantine
 from app.ingest.loaders import _insert_clean_row, ingest_metrics_file, load_csv
 from app.ingest.validators import validate_row
 from app.intelligence.base import parse_utc
-from app.intelligence.citizen_nlp import analyze_reports
+from app.intelligence.citizen_nlp import analyze_reports, preview_report_nlp
 from app.intelligence.series import daily_series
 from app.observability.logging import get_recent_logs
 from app.observability.metrics import (
@@ -790,3 +791,20 @@ def api_loadtest_latest() -> dict[str, Any]:
     if not report_path.exists():
         return {"available": False, "message": "Load test has not been run yet."}
     return {"available": True, **json.loads(report_path.read_text(encoding="utf-8"))}
+
+
+@router.get("/validation/latest")
+def api_validation_latest() -> dict[str, Any]:
+    report_path = ROOT_DIR / "docs" / "validation_results.json"
+    if not report_path.exists():
+        return {"available": False, "message": "Validation report has not been generated yet."}
+    return {"available": True, **json.loads(report_path.read_text(encoding="utf-8"))}
+
+
+@router.post("/nlp/preview")
+def api_nlp_preview(request: Request, body: NlpPreviewRequest) -> dict[str, Any]:
+    rt = _rt(request)
+    if rt.db_fail:
+        raise HTTPException(status_code=503, detail="DB unavailable in read-only mode")
+    with rt.lock:
+        return preview_report_nlp(rt.conn, text=body.text, landmark=body.landmark)

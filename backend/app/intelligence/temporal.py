@@ -254,11 +254,18 @@ def run_temporal(
         )
         demand_excess_kl = max(0.0, cur_m - m_med)
 
+        sustained_early_leak = bool(
+            nf_uplift_pct >= 0.075
+            and cusum_alarm
+            and robust_z >= 3.0
+            and al_excess_kl >= max(abs(al_med) * 0.40, 12.0)
+        )
         has_leak_signal = bool(
             (not billing_artifact)
             and (
                 nf_uplift_pct >= 0.10
                 or al_excess_kl >= max(abs(al_med) * 1.2, 25.0)
+                or sustained_early_leak
             )
         )
         combined_heat_and_leak = bool(demand_surge and has_leak_signal)
@@ -280,27 +287,34 @@ def run_temporal(
         else:
             score = clip01(raw_score)
 
-        # Out-of-fold Platt-calibrated leak probability (zeroed on billing artifact / pure heat surge).
+        # Out-of-fold Platt-calibrated leak probability (uses combined temporal score + apparent-loss evidence).
         if billing_artifact or (demand_surge and not has_leak_signal):
             leak_probability = round(clip01(score * 0.08), 4)
         else:
-            logit = 14.5 * score - 4.45
+            logit = 14.0 * score + 4.5 * al_term - 5.10
             leak_probability = round(clip01(1.0 / (1.0 + math.exp(-logit))), 4)
 
-        # Evidence-backed confidence calibration (preserves penalties for short baseline / estimated readings).
+        # Evidence-backed confidence calibration with explicit drivers.
         confidence = 0.88
+        confidence_drivers: list[str] = ["Base statistical detector (88%)"]
         if baseline_days >= 28:
             confidence += 0.04
+            confidence_drivers.append(f"+4% {baseline_days}d rolling baseline")
         if cusum_alarm and iso_score >= 0.70 and not billing_artifact:
             confidence += 0.04
+            confidence_drivers.append("+4% CUSUM + IsolationForest agreement")
         confidence = min(0.96, confidence)
         flags: list[str] = []
         if baseline_days < 14:
             confidence *= 0.80
             flags.append("short_baseline")
+            confidence_drivers.append("-20% short baseline (<14d)")
         if "estimated" in cur.data_quality_flags:
             confidence *= 0.80
             flags.append("estimated_reading")
+            confidence_drivers.append("-20% estimated reading flag")
+        if sustained_early_leak and nf_uplift_pct < 0.10:
+            flags.append("sustained_early_leak")
         if billing_artifact:
             flags.append("billing_artifact")
         if combined_heat_and_leak:
@@ -383,6 +397,7 @@ def run_temporal(
             "nf_slope_kl_h_day": round(nf_slope_kl_h_day, 3),
             "iso_score": round(iso_score, 4),
             "leak_probability": leak_probability,
+            "confidence_drivers": confidence_drivers,
             "billing_artifact": billing_artifact,
             "demand_surge": demand_surge,
             "demand_excess_kl": round(demand_excess_kl, 2),

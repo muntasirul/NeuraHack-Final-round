@@ -42,6 +42,7 @@ export interface PriorityItem {
   zone_code: string;
   priority_score: number;
   confidence: number;
+  confidence_drivers?: string[];
   review_required: boolean;
   auto_dispatch: boolean;
   fallback_active: boolean;
